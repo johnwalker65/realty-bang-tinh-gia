@@ -33,14 +33,14 @@ Chủ dự án trao đổi bằng tiếng Việt.
    - Dòng quà "168 triệu" chỉ hiện với phương thức Lễ Hội.
 5. **Ưu đãi 688 tắt sẵn** (chưa có văn bản xác nhận còn hiệu lực): vòng quay 30 triệu, booking x3, Happy Surprise 3%, thanh toán đợt 1 trong 24h 1%.
 6. **Thêm quà** miễn 01 năm phí quản lý (TB 02/TC688).
+7. **The Win City**: tắt sẵn ưu đãi "Cọc 50tr 05–06/12" (10 triệu) vì đã quá ngày.
 
 ## Dữ liệu đã lưu trên máy người dùng
 
-App giữ dự án trong `localStorage` (`bds_bang_tinh_gia_v9`). Sửa dữ liệu gốc trong `src/data` **không tự đến** máy đã dùng app: phải bổ sung trong `loadSavedState()` ở `src/App.tsx` (xem các khóa `OFF_ONCE_KEY`, `GIFT_ONCE_KEY` và `FESTIVE_PREFIX`). Đừng đổi tên khóa lưu chính vì sẽ mất chỉnh sửa của người dùng.
+App giữ dự án trong `localStorage` (`bds_bang_tinh_gia_v9`). Sửa dữ liệu gốc trong `src/data` **không tự đến** máy đã dùng app: phải bổ sung trong `loadSavedState()` ở `src/App.tsx` (xem các khóa `OFF_ONCE_KEY`, `GIFT_ONCE_KEY`, `WINCITY_OFF_ONCE_KEY` và `FESTIVE_PREFIX`). Đừng đổi tên khóa lưu chính vì sẽ mất chỉnh sửa của người dùng.
 
 ## Còn chờ chủ dự án
 
 - **Thông báo 08/TC.688 (04/11/2026)** chưa có file. So với TB 05, app đang khác: Ưu đãi 1 CK 3% (TB 05 không ghi), Ưu đãi 2 4,5% (TB 05: 3%), Vượt 30/50/70% là 9,5/11,5/12,5% (TB 05: 8/10/11%). "Ưu đãi đặc biệt" và "Vượt 95%" không có trong TB 05.
 - Chính sách lễ hội không nói rõ chiết khấu theo phương thức có giữ khi mua theo chương trình 168 triệu không; app đang giữ.
-- The Win City: ưu đãi "Cọc 50tr 05–06/12" (10 triệu) vẫn đang bật dù đã qua ngày.
 - Chưa thử lưu ảnh trên iPhone/Android thật.

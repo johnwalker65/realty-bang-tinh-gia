@@ -71,6 +71,8 @@ import {
 } from 'lucide-react';
 
 const STORAGE_KEY = 'bds_bang_tinh_gia_v9';
+// Tắt một lần ưu đãi Win City "Cọc 50tr 05–06/12" (đã quá ngày) trên dữ liệu đã lưu
+const WINCITY_OFF_ONCE_KEY = 'bds_wincity_coc_0612_off_v1';
 // Bổ sung một lần quà miễn phí quản lý (TB 02) vào dữ liệu đã lưu
 const GIFT_ONCE_KEY = 'bds_tc688_gift_mgmt_v1';
 // Tắt một lần các ưu đãi 688 chưa xác nhận còn hiệu lực trên dữ liệu đã lưu (sau đó người dùng tự bật lại được)
@@ -134,6 +136,14 @@ function loadSavedState(): SavedState {
           ...loadedProjects[index],
           discounts: loadedProjects[index].discounts.map((d) =>
             OFF_ONCE_IDS.includes(d.id) ? { ...d, enabled: false } : d
+          ),
+        };
+      }
+      if (sysProj.id === 'proj-win-city' && !localStorage.getItem(WINCITY_OFF_ONCE_KEY)) {
+        loadedProjects[index] = {
+          ...loadedProjects[index],
+          discounts: loadedProjects[index].discounts.map((d) =>
+            d.id === 'disc-3' ? { ...d, enabled: false } : d
           ),
         };
       }
@@ -274,6 +284,7 @@ export function App() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       localStorage.setItem(OFF_ONCE_KEY, '1');
       localStorage.setItem(GIFT_ONCE_KEY, '1');
+      localStorage.setItem(WINCITY_OFF_ONCE_KEY, '1');
     } catch {
       // Ignore quota exceeded
     }

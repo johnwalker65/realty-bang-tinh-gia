@@ -48,7 +48,7 @@ export const INITIAL_PROJECTS: ProjectConfig[] = [
         name: 'Cọc 50tr 05–06/12 10 tr',
         type: 'fixed',
         value: 10_000_000,
-        enabled: true,
+        enabled: false,
       },
       {
         id: 'disc-bulk-1',
