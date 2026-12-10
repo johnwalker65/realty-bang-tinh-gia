@@ -34,6 +34,8 @@ Chủ dự án trao đổi bằng tiếng Việt.
 5. **Ưu đãi 688 tắt sẵn** (chưa có văn bản xác nhận còn hiệu lực): vòng quay 30 triệu, booking x3, Happy Surprise 3%, thanh toán đợt 1 trong 24h 1%.
 6. **Thêm quà** miễn 01 năm phí quản lý (TB 02/TC688).
 7. **The Win City**: tắt sẵn ưu đãi "Cọc 50tr 05–06/12" (10 triệu) vì đã quá ngày.
+8. **Shophouse 688** chưa có layout và mặt bằng tầng nên để trống (không tự gán ảnh).
+9. **Hình trên phiếu**: Win City dùng phối cảnh toàn khu từ thewincity.vn; 688 dùng phối cảnh tháp lúc hoàng hôn trong khung cao hơn (`bannerWidth`/`bannerHeight` trong `themes.ts`, mặc định 440 × 200).
 
 ## Quyền Admin
 

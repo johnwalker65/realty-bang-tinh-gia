@@ -53,6 +53,8 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
     (row) => row.kind === 'maintenance'
   );
 
+  const bannerWidth = brand?.bannerWidth ?? 440;
+  const bannerHeight = brand?.bannerHeight ?? 200;
   const floorPlanTitle = floorPlan
     ? `VỊ TRÍ CĂN ${unit.code} – ${floorPlan.name}`
     : `VỊ TRÍ CĂN ${unit.code}`;
@@ -100,27 +102,37 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
         {/* HEADER */}
         {brand ? (
           <div className="-mx-[26px]">
-            <div className="flex h-[200px]">
+            <div className="flex" style={{ height: bannerHeight }}>
               <div
-                className="relative flex w-[340px] flex-col items-center justify-center overflow-hidden px-4 text-center text-white"
-                style={{ background: brand.headerBg }}
+                className="relative flex flex-col items-center justify-center overflow-hidden px-4 text-center text-white"
+                style={{ width: 780 - bannerWidth, background: brand.headerBg }}
               >
                 {brand.stripes &&
-                  [14, 30, 46, 280, 296, 312].map((left) => (
+                  [14, 30, 46, 720 - bannerWidth, 736 - bannerWidth, 752 - bannerWidth].map((left) => (
                     <div
                       key={left}
                       className="absolute top-0 h-full w-[7px]"
                       style={{ left, backgroundColor: 'rgba(255,255,255,0.08)' }}
                     />
                   ))}
-                <img src={brand.logo} alt={project.name} className="relative h-[108px] w-auto" />
+                <img
+                  src={brand.logo}
+                  alt={project.name}
+                  className="relative w-auto"
+                  style={{ height: Math.round(bannerHeight * 0.54) }}
+                />
                 {project.subdivision && (
                   <div className="relative mt-2.5 text-[10.5px] font-bold uppercase leading-snug tracking-wider">
                     {project.subdivision}
                   </div>
                 )}
               </div>
-              <img src={brand.banner} alt="" className="block h-[200px] w-[440px]" />
+              <img
+                src={brand.banner}
+                alt=""
+                className="block"
+                style={{ width: bannerWidth, height: bannerHeight }}
+              />
             </div>
             <div className="h-[4px]" style={{ backgroundColor: brand.rule }} />
             <div className="flex items-center justify-between gap-4 px-[26px] pt-2.5">
@@ -175,7 +187,7 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
 
         {/* CARD 1: UNIT INFO + LAYOUT */}
         <div className="rounded-[12px] border border-[var(--s-line)] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-          <div className="grid grid-cols-[1.15fr_1fr] gap-5 items-center">
+          <div className={`grid gap-5 items-center ${layout?.imageDataUrl ? 'grid-cols-[1.15fr_1fr]' : 'grid-cols-1'}`}>
             {/* Left specs */}
             <div>
               <h2
@@ -218,23 +230,21 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
               </div>
             </div>
 
-            {/* Right layout image */}
-            <div className="flex flex-col">
-              <div className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--s-muted)]">
-                {layout?.name || 'LAYOUT CĂN HỘ'}
-              </div>
-              <div className="flex h-[215px] w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--s-line)] bg-[var(--s-soft)] p-1.5">
-                {layout?.imageDataUrl ? (
+            {/* Right layout image – căn chưa có layout thì để trống */}
+            {layout?.imageDataUrl && (
+              <div className="flex flex-col">
+                <div className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--s-muted)]">
+                  {layout.name}
+                </div>
+                <div className="flex h-[215px] w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--s-line)] bg-[var(--s-soft)] p-1.5">
                   <img
                     src={layout.imageDataUrl}
                     alt={layout.name}
                     className="max-h-full max-w-full object-contain"
                   />
-                ) : (
-                  <span className="text-xs text-[var(--s-muted)]">Chưa chọn ảnh layout</span>
-                )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 

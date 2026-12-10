@@ -178,6 +178,19 @@ export function resolveCollection688LayoutId(
 
 export function normalizeCollection688Unit(unit: ApartmentUnit): ApartmentUnit {
   if (unit.projectId !== 'proj-collection-688') return unit;
+  // Shophouse chưa có layout & mặt bằng tầng: để trống (gỡ cả hình đã gán tự động trước đây,
+  // giữ nguyên hình do Admin tự tải lên)
+  if (/shophouse/i.test(unit.unitType)) {
+    const autoPlan = unit.floorPlanId?.startsWith('tc688-fp-');
+    const autoLayout = unit.layoutId?.startsWith('tc688-layout-');
+    if (!autoPlan && !autoLayout) return unit;
+    return {
+      ...unit,
+      floorPlanId: autoPlan ? undefined : unit.floorPlanId,
+      pin: autoPlan ? undefined : unit.pin,
+      layoutId: autoLayout ? undefined : unit.layoutId,
+    };
+  }
   const resolved = resolveCollection688FloorPlanAndPin(unit.code);
   const nextFloorPlanId = unit.floorPlanId || resolved?.floorPlanId;
   const nextPin = unit.pin || resolved?.pin;

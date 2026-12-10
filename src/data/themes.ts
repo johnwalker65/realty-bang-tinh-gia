@@ -21,6 +21,9 @@ export interface ProjectTheme {
   brand?: {
     logo: string;
     banner: string;
+    /** Kích thước ảnh trên phiếu (mặc định 440 × 200); phần logo chiếm bề ngang còn lại */
+    bannerWidth?: number;
+    bannerHeight?: number;
     headerBg: string;
     rule: string;
     stripes?: boolean;
@@ -45,7 +48,7 @@ const WIN_CITY: ProjectTheme = {
   pageBg: '#FBF1E5',
   brand: {
     logo: 'assets/brand/wincity-logo.png',
-    banner: 'assets/brand/wincity-banner.jpg',
+    banner: 'assets/brand/wincity-banner-1126.jpg',
     headerBg: 'linear-gradient(135deg, #E2431D 0%, #F6861F 100%)',
     rule: '#D9A441',
     stripes: true,
@@ -68,7 +71,9 @@ const COLLECTION_688: ProjectTheme = {
   pageBg: '#F4EAE4',
   brand: {
     logo: 'assets/brand/collection688-logo.png',
-    banner: 'assets/brand/collection688-banner.jpg',
+    banner: 'assets/brand/collection688-tower.jpg',
+    bannerWidth: 340,
+    bannerHeight: 300,
     headerBg: 'linear-gradient(135deg, #2A130D 0%, #5C2C20 100%)',
     rule: '#E09C7C',
   },
