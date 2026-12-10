@@ -6,12 +6,12 @@ export interface SupabaseSyncConfig {
   anonKey: string;
 }
 
-const SYNC_CFG_KEY = 'bds_supabase_cfg_v1';
+const SYNC_CFG_KEY = 'bds_supabase_cfg_v2';
 
-// Publishable key là key công khai dành cho trình duyệt client (bảo vệ bằng RLS trên Supabase)
+// Anon public key dành cho trình duyệt client (bảo vệ bằng RLS trên Supabase)
 const DEFAULT_SUPABASE_URL = 'https://hikbdtlketxkiziwivsy.supabase.co';
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
-  'sb_publishable_W3T6m3EoYIQFMmX0BgWEJg_NaeyaUis';
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhpa2JkdGxrZXR4a2l6aXdpdnN5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4ODAzNDgsImV4cCI6MjExMjQ1NjM0OH0.vJyQny9UdvLIjr4f6JqtIbRH-ZXdqmVW9P2Bty56R4Y';
 
 export function getSupabaseConfig(): SupabaseSyncConfig {
   // 1. Ưu tiên biến môi trường build-time (GitHub Actions Secrets / .env)
