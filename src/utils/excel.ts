@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { ApartmentUnit } from '../types';
+import { ApartmentUnit, UNIT_STATUS_META, UnitStatus } from '../types';
 
 export interface ExcelUnitRow {
   'Mã căn hộ': string;
@@ -34,7 +34,10 @@ export function downloadExcelTemplate(units: ApartmentUnit[], projectName: strin
           'Giá trị Căn hộ (chưa VAT & KPBT) dành cho Người VN': u.listPriceBeforeVat,
           'Giá trị Căn hộ (chưa VAT & KPBT) dành cho Người NN':
             u.foreignPriceBeforeVat || Math.round(u.listPriceBeforeVat * 1.05),
-          'Tình trạng': u.status === 'deposited' ? 'Đã cọc' : '',
+          'Tình trạng':
+            u.status && u.status !== 'available'
+              ? UNIT_STATUS_META[u.status].label
+              : '',
         }))
       : [
           {
@@ -210,9 +213,14 @@ export async function parseUnitsFromExcel(
       ])
     );
     const rawStatus = String(pickField(row, ['Tình trạng', 'Tinh trang', 'Status'])).trim();
-    const status: 'available' | 'deposited' = /cọc|coc|bán|ban|lock/i.test(rawStatus)
-      ? 'deposited'
-      : 'available';
+    let status: UnitStatus = 'available';
+    if (/hđ|hd|ký|ky|signed/i.test(rawStatus)) {
+      status = 'signed';
+    } else if (/cọc|coc|bán|ban|deposit/i.test(rawStatus)) {
+      status = 'deposited';
+    } else if (/giữ|giu|book|lock/i.test(rawStatus)) {
+      status = 'booking';
+    }
 
     units.push({
       id: `unit-imp-${Date.now()}-${index}`,

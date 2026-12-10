@@ -1,11 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
 import {
+  ActivityLogEntry,
   ApartmentUnit,
   ConsultantProfile,
   DiscountItem,
   GiftItem,
   ProjectConfig,
+  SaleUser,
+  UNIT_STATUS_META,
+  UnitStatus,
 } from './types';
 import {
   DEFAULT_CONSULTANT,
@@ -18,16 +22,32 @@ import {
   resolveDiscountDisplayName,
   resolveDiscountValue,
 } from './utils/calculator';
+import {
+  deleteRemoteUnitState,
+  fetchAllRemoteUnitStates,
+  fetchRecentActivityLogs,
+  getSupabaseClient,
+  insertRemoteActivityLog,
+  pushBulkUnitsToRemote,
+  RemoteUnitStateRow,
+  subscribeRealtimeSync,
+  upsertRemoteUnitState,
+} from './lib/supabaseSync';
 import { PricingSheet } from './components/PricingSheet';
 import { InventoryManager } from './components/InventoryManager';
 import { ProjectManager } from './components/ProjectManager';
 import { FloorPlanPinEditor } from './components/FloorPlanPinEditor';
+import { SaleGateModal } from './components/SaleGateModal';
+import { formatTimeVN, SyncAndLogModal } from './components/SyncAndLogModal';
 import {
   Building2,
+  Cloud,
+  CloudOff,
   Crosshair,
   Download,
   FileSpreadsheet,
   FileText,
+  History,
   Image as ImageIcon,
   Printer,
   RotateCcw,
@@ -35,11 +55,14 @@ import {
   Settings,
   Upload,
   User,
+  UserCheck,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 
 const STORAGE_KEY = 'bds_bang_tinh_gia_v6';
+const SALE_USER_KEY = 'bds_sale_user_v1';
+const LOCAL_LOGS_KEY = 'bds_activity_logs_v1';
 
 type ActiveTab = 'quote' | 'inventory' | 'projects';
 type CustomerType = 'vn' | 'foreign';
@@ -83,11 +106,51 @@ function formatTodayVN(): string {
   return `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()}`;
 }
 
+function loadSaleUser(): SaleUser | null {
+  try {
+    const raw = localStorage.getItem(SALE_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SaleUser>;
+    if (parsed.name && parsed.phone) {
+      return { name: parsed.name, phone: parsed.phone };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function loadLocalLogs(): ActivityLogEntry[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_LOGS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export function App() {
   const initial = useMemo(() => loadSavedState(), []);
   const [projects, setProjects] = useState<ProjectConfig[]>(initial.projects);
   const [units, setUnits] = useState<ApartmentUnit[]>(initial.units);
   const [consultant, setConsultant] = useState<ConsultantProfile>(initial.consultant);
+
+  // Sale identity gate
+  const [saleUser, setSaleUser] = useState<SaleUser | null>(() => loadSaleUser());
+  const [showSaleModal, setShowSaleModal] = useState<boolean>(false);
+
+  // Activity logs & Supabase Realtime sync
+  const [activityLogs, setActivityLogs] = useState<ActivityLogEntry[]>(() =>
+    loadLocalLogs()
+  );
+  const [showSyncModal, setShowSyncModal] = useState<boolean>(false);
+  const [syncStatus, setSyncStatus] = useState<
+    'disconnected' | 'connecting' | 'connected' | 'error'
+  >('disconnected');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncNonce, setSyncNonce] = useState(0);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('quote');
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
@@ -144,6 +207,178 @@ export function App() {
       // Ignore quota exceeded
     }
   }, [projects, units, consultant]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_LOGS_KEY, JSON.stringify(activityLogs.slice(0, 150)));
+    } catch {
+      // ignore
+    }
+  }, [activityLogs]);
+
+  // Apply remote unit row into local units state
+  const mergeRemoteRow = useCallback((row: RemoteUnitStateRow) => {
+    setUnits((prev) => {
+      const idx = prev.findIndex((u) => u.id === row.unit_id);
+      if (idx >= 0) {
+        const next = [...prev];
+        const base = row.unit_payload ? { ...prev[idx], ...row.unit_payload } : prev[idx];
+        next[idx] = {
+          ...base,
+          status: row.status || 'available',
+          updatedByName: row.updated_by_name || base.updatedByName,
+          updatedByPhone: row.updated_by_phone || base.updatedByPhone,
+          updatedAt: row.updated_at || base.updatedAt,
+        };
+        return next;
+      }
+      if (row.unit_payload) {
+        return [
+          ...prev,
+          {
+            ...row.unit_payload,
+            status: row.status || 'available',
+            updatedByName: row.updated_by_name,
+            updatedByPhone: row.updated_by_phone,
+            updatedAt: row.updated_at,
+          },
+        ];
+      }
+      return prev;
+    });
+  }, []);
+
+  // Connect to Supabase & subscribe Realtime
+  useEffect(() => {
+    const client = getSupabaseClient();
+    if (!client) {
+      setSyncStatus('disconnected');
+      setSyncError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setSyncStatus('connecting');
+    setSyncError(null);
+
+    (async () => {
+      try {
+        const [remoteUnits, remoteLogs] = await Promise.all([
+          fetchAllRemoteUnitStates(),
+          fetchRecentActivityLogs(120),
+        ]);
+        if (cancelled) return;
+        remoteUnits.forEach((row) => mergeRemoteRow(row));
+        if (remoteLogs.length > 0) {
+          setActivityLogs(remoteLogs);
+        }
+        setSyncStatus('connected');
+      } catch (err) {
+        if (cancelled) return;
+        setSyncStatus('error');
+        setSyncError(
+          err instanceof Error ? err.message : 'Không thể kết nối tới bảng dữ liệu Supabase.'
+        );
+      }
+    })();
+
+    const channel = subscribeRealtimeSync({
+      onUnitStateUpsert: (row) => mergeRemoteRow(row),
+      onUnitStateDelete: (unitId) =>
+        setUnits((prev) => prev.filter((u) => u.id !== unitId)),
+      onActivityInsert: (entry) =>
+        setActivityLogs((prev) => {
+          if (prev.some((x) => x.id === entry.id)) return prev;
+          return [entry, ...prev].slice(0, 150);
+        }),
+    });
+
+    return () => {
+      cancelled = true;
+      if (channel) {
+        client.removeChannel(channel);
+      }
+    };
+  }, [syncNonce, mergeRemoteRow]);
+
+  const recordLogAndSyncUnit = useCallback(
+    (
+      updatedUnit: ApartmentUnit,
+      action: string,
+      fromStatus?: UnitStatus,
+      toStatus?: UnitStatus
+    ) => {
+      const actor: SaleUser = saleUser || { name: 'Chưa khai báo', phone: '' };
+      const now = new Date().toISOString();
+      const stampedUnit: ApartmentUnit = {
+        ...updatedUnit,
+        updatedByName: actor.name,
+        updatedByPhone: actor.phone,
+        updatedAt: now,
+      };
+
+      const logEntry: ActivityLogEntry = {
+        id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        projectId: stampedUnit.projectId,
+        unitId: stampedUnit.id,
+        unitCode: stampedUnit.code,
+        action,
+        fromStatus,
+        toStatus,
+        saleName: actor.name,
+        salePhone: actor.phone,
+        createdAt: now,
+      };
+
+      setActivityLogs((prev) => [logEntry, ...prev].slice(0, 150));
+
+      // Push async to Supabase if connected
+      if (getSupabaseClient()) {
+        upsertRemoteUnitState(stampedUnit, actor).catch((e) =>
+          console.error('Sync unit failed:', e)
+        );
+        insertRemoteActivityLog(logEntry).catch((e) =>
+          console.error('Sync log failed:', e)
+        );
+      }
+
+      return stampedUnit;
+    },
+    [saleUser]
+  );
+
+  const handleQuickStatusChange = useCallback(
+    (unitId: string, nextStatus: UnitStatus) => {
+      const target = units.find((u) => u.id === unitId);
+      if (!target) return;
+      const prevStatus: UnitStatus = target.status || 'available';
+      if (prevStatus === nextStatus) return;
+
+      const stamped = recordLogAndSyncUnit(
+        { ...target, status: nextStatus },
+        `Đổi trạng thái từ ${UNIT_STATUS_META[prevStatus].label} sang ${UNIT_STATUS_META[nextStatus].label}`,
+        prevStatus,
+        nextStatus
+      );
+      setUnits((prev) => prev.map((u) => (u.id === unitId ? stamped : u)));
+    },
+    [units, recordLogAndSyncUnit]
+  );
+
+  const handleConfirmSaleUser = (user: SaleUser, fillConsultant: boolean) => {
+    setSaleUser(user);
+    localStorage.setItem(SALE_USER_KEY, JSON.stringify(user));
+    if (fillConsultant) {
+      setConsultant((prev) => ({ ...prev, name: user.name, phone: user.phone }));
+    }
+    setShowSaleModal(false);
+  };
+
+  const handlePushAllToServer = async () => {
+    const actor: SaleUser = saleUser || { name: 'Admin', phone: '' };
+    await pushBulkUnitsToRemote(units, actor);
+    alert(`Đã đẩy thành công ${units.length} căn hộ lên Server chung!`);
+  };
 
   // Keep selected unit / payment method / discounts synced when switching project
   useEffect(() => {
@@ -426,8 +661,39 @@ export function App() {
             </button>
           </nav>
 
-          {/* Backup / Reset */}
-          <div className="flex items-center gap-1.5">
+          {/* Sale User, Sync/Logs, Backup */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {saleUser && (
+              <button
+                type="button"
+                onClick={() => setShowSaleModal(true)}
+                title="Đổi thông tin Sale đang đăng nhập"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+              >
+                <UserCheck className="h-3.5 w-3.5 text-amber-700" />
+                <span className="max-w-[120px] truncate">{saleUser.name}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowSyncModal(true)}
+              title="Xem Nhật ký cập nhật & Cài đặt đồng bộ Realtime"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${
+                syncStatus === 'connected'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+              }`}
+            >
+              {syncStatus === 'connected' ? (
+                <Cloud className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <CloudOff className="h-3.5 w-3.5 text-amber-600" />
+              )}
+              <History className="h-3.5 w-3.5" />
+              <span>Nhật ký</span>
+            </button>
+
             <button
               type="button"
               onClick={handleBackupJson}
@@ -512,7 +778,7 @@ export function App() {
                     >
                       {projectUnits.map((u) => (
                         <option key={u.id} value={u.id}>
-                          {u.status === 'deposited' ? '[ĐÃ CỌC] ' : ''}
+                          {UNIT_STATUS_META[u.status || 'available'].shortTag}
                           {u.code} ({u.building} · {u.unitType} ·{' '}
                           {formatVND(
                             customerType === 'foreign'
@@ -524,6 +790,56 @@ export function App() {
                       ))}
                     </select>
                   </label>
+
+                  {/* Quick Unit Status Switcher */}
+                  <div className="col-span-2 rounded-lg border border-stone-200 bg-stone-50/80 p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-stone-700">
+                        Trạng thái căn {currentUnit.code}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                          UNIT_STATUS_META[currentUnit.status || 'available'].badgeClass
+                        }`}
+                      >
+                        {UNIT_STATUS_META[currentUnit.status || 'available'].label}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          ['available', 'Còn hàng'],
+                          ['booking', 'Giữ chỗ'],
+                          ['deposited', 'Đã cọc'],
+                          ['signed', 'Ký HĐ'],
+                        ] as Array<[UnitStatus, string]>
+                      ).map(([st, label]) => {
+                        const active = (currentUnit.status || 'available') === st;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => handleQuickStatusChange(currentUnit.id, st)}
+                            className={`rounded-md border py-1 text-[11px] font-bold transition ${
+                              active
+                                ? UNIT_STATUS_META[st].badgeClass
+                                : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {currentUnit.updatedByName && (
+                      <div className="text-[10.5px] text-stone-500">
+                        Cập nhật bởi:{' '}
+                        <strong className="text-stone-800">{currentUnit.updatedByName}</strong>
+                        {currentUnit.updatedByPhone ? ` (${currentUnit.updatedByPhone})` : ''}
+                        {currentUnit.updatedAt ? ` · ${formatTimeVN(currentUnit.updatedAt)}` : ''}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Customer Type Switcher */}
                   <div className="col-span-2">
@@ -968,13 +1284,33 @@ export function App() {
           <InventoryManager
             project={selectedProject}
             units={projectUnits}
-            onAddUnit={(newUnit) => setUnits((prev) => [...prev, newUnit])}
-            onUpdateUnit={(updated) =>
-              setUnits((prev) => prev.map((u) => (u.id === updated.id ? updated : u)))
-            }
-            onDeleteUnit={(unitId) =>
-              setUnits((prev) => prev.filter((u) => u.id !== unitId))
-            }
+            onAddUnit={(newUnit) => {
+              const stamped = recordLogAndSyncUnit(newUnit, 'Thêm căn mới vào bảng hàng');
+              setUnits((prev) => [...prev, stamped]);
+            }}
+            onUpdateUnit={(updated) => {
+              const prevUnit = units.find((u) => u.id === updated.id);
+              const prevSt = prevUnit?.status || 'available';
+              const nextSt = updated.status || 'available';
+              const stamped = recordLogAndSyncUnit(
+                updated,
+                prevSt !== nextSt
+                  ? `Đổi trạng thái sang ${UNIT_STATUS_META[nextSt].label}`
+                  : 'Cập nhật thông tin căn',
+                prevSt !== nextSt ? prevSt : undefined,
+                prevSt !== nextSt ? nextSt : undefined
+              );
+              setUnits((prev) => prev.map((u) => (u.id === stamped.id ? stamped : u)));
+            }}
+            onQuickStatusChange={handleQuickStatusChange}
+            onDeleteUnit={(unitId) => {
+              setUnits((prev) => prev.filter((u) => u.id !== unitId));
+              if (getSupabaseClient()) {
+                deleteRemoteUnitState(unitId).catch((e) =>
+                  console.error('Delete remote unit failed:', e)
+                );
+              }
+            }}
             onImportUnits={(imported, replace) => {
               setUnits((prev) => {
                 if (replace) {
@@ -1030,6 +1366,27 @@ export function App() {
           />
         )}
       </main>
+      {/* Mandatory Sale Identity Gate or Edit Sale Info */}
+      {(!saleUser || showSaleModal) && (
+        <SaleGateModal
+          initialUser={saleUser}
+          canClose={Boolean(saleUser)}
+          onConfirm={handleConfirmSaleUser}
+          onClose={() => setShowSaleModal(false)}
+        />
+      )}
+
+      {/* Activity Logs & Team Sync Modal */}
+      {showSyncModal && (
+        <SyncAndLogModal
+          logs={activityLogs}
+          syncStatus={syncStatus}
+          syncError={syncError}
+          onReconnect={() => setSyncNonce((n) => n + 1)}
+          onPushAllToServer={handlePushAllToServer}
+          onClose={() => setShowSyncModal(false)}
+        />
+      )}
     </div>
   );
 }

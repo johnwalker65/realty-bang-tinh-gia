@@ -1,3 +1,53 @@
+export type UnitStatus = 'available' | 'booking' | 'deposited' | 'signed';
+
+export const UNIT_STATUS_META: Record<
+  UnitStatus,
+  { label: string; badgeClass: string; rowClass: string; shortTag: string }
+> = {
+  available: {
+    label: 'Còn hàng',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    rowClass: 'hover:bg-amber-50/40',
+    shortTag: '',
+  },
+  booking: {
+    label: 'Giữ chỗ',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
+    rowClass: 'bg-amber-50/50 hover:bg-amber-50',
+    shortTag: '[GIỮ CHỖ] ',
+  },
+  deposited: {
+    label: 'Đã cọc',
+    badgeClass: 'bg-red-600 text-white border-red-600',
+    rowClass: 'bg-red-50/60 hover:bg-red-50',
+    shortTag: '[ĐÃ CỌC] ',
+  },
+  signed: {
+    label: 'Đã ký HĐMB',
+    badgeClass: 'bg-indigo-600 text-white border-indigo-600',
+    rowClass: 'bg-indigo-50/50 hover:bg-indigo-50',
+    shortTag: '[ĐÃ KÝ HĐ] ',
+  },
+};
+
+export interface SaleUser {
+  name: string;
+  phone: string;
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  projectId: string;
+  unitId: string;
+  unitCode: string;
+  action: string;
+  fromStatus?: UnitStatus;
+  toStatus?: UnitStatus;
+  saleName: string;
+  salePhone: string;
+  createdAt: string; // ISO string
+}
+
 export interface ConsultantProfile {
   name: string;
   phone: string;
@@ -99,7 +149,10 @@ export interface ApartmentUnit {
   usableArea: number; // DT thông thủy (m²)
   listPriceBeforeVat: number; // Giá CĐT trước VAT cho Người VN (VNĐ)
   foreignPriceBeforeVat?: number; // Giá CĐT trước VAT cho Người NN (VNĐ)
-  status?: 'available' | 'deposited'; // Còn hàng | Đã cọc
+  status?: UnitStatus; // Còn hàng | Giữ chỗ | Đã cọc | Đã ký HĐMB
+  updatedByName?: string;
+  updatedByPhone?: string;
+  updatedAt?: string; // ISO timestamp
   sheetUrl?: string; // Link Google Sheets bảng tính gốc
   layoutId?: string;
   floorPlanId?: string;

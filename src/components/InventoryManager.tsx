@@ -1,8 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { ApartmentUnit, ProjectConfig } from '../types';
+import {
+  ApartmentUnit,
+  ProjectConfig,
+  UNIT_STATUS_META,
+  UnitStatus,
+} from '../types';
 import { formatNumberVN, formatVND } from '../utils/calculator';
 import { downloadExcelTemplate, parseUnitsFromExcel } from '../utils/excel';
 import { FloorPlanPinEditor } from './FloorPlanPinEditor';
+import { formatTimeVN } from './SyncAndLogModal';
 import {
   Download,
   Edit3,
@@ -21,6 +27,7 @@ interface InventoryManagerProps {
   units: ApartmentUnit[];
   onAddUnit: (unit: ApartmentUnit) => void;
   onUpdateUnit: (unit: ApartmentUnit) => void;
+  onQuickStatusChange: (unitId: string, nextStatus: UnitStatus) => void;
   onDeleteUnit: (unitId: string) => void;
   onImportUnits: (units: ApartmentUnit[], replaceProjectUnits: boolean) => void;
   onSelectForQuote: (unitId: string) => void;
@@ -31,22 +38,28 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
   units,
   onAddUnit,
   onUpdateUnit,
+  onQuickStatusChange,
   onDeleteUnit,
   onImportUnits,
   onSelectForQuote,
 }) => {
   const [search, setSearch] = useState('');
-  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
   const [editingUnit, setEditingUnit] = useState<ApartmentUnit | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const availableCount = units.filter((u) => u.status !== 'deposited').length;
-  const depositedCount = units.length - availableCount;
+  const countByStatus = {
+    available: units.filter((u) => (u.status || 'available') === 'available').length,
+    booking: units.filter((u) => u.status === 'booking').length,
+    deposited: units.filter((u) => u.status === 'deposited').length,
+    signed: units.filter((u) => u.status === 'signed').length,
+  };
 
   const filtered = units.filter((u) => {
-    if (onlyAvailable && u.status === 'deposited') return false;
+    const st: UnitStatus = u.status || 'available';
+    if (statusFilter !== 'all' && st !== statusFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -54,7 +67,8 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
       u.building.toLowerCase().includes(q) ||
       u.block.toLowerCase().includes(q) ||
       u.unitType.toLowerCase().includes(q) ||
-      u.view.toLowerCase().includes(q)
+      u.view.toLowerCase().includes(q) ||
+      (u.updatedByName || '').toLowerCase().includes(q)
     );
   });
 
@@ -195,22 +209,29 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
-            <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">
-              Còn hàng: {availableCount}
-            </span>
-            <span className="rounded-full bg-red-50 px-2.5 py-1 font-semibold text-red-700">
-              Đã cọc: {depositedCount}
-            </span>
-            <label className="inline-flex items-center gap-1.5 font-medium text-stone-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={onlyAvailable}
-                onChange={(e) => setOnlyAvailable(e.target.checked)}
-                className="h-4 w-4 accent-emerald-700"
-              />
-              Ẩn căn đã cọc
-            </label>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {(
+              [
+                ['all', `Tất cả (${units.length})`],
+                ['available', `Còn hàng (${countByStatus.available})`],
+                ['booking', `Giữ chỗ (${countByStatus.booking})`],
+                ['deposited', `Đã cọc (${countByStatus.deposited})`],
+                ['signed', `Đã ký HĐ (${countByStatus.signed})`],
+              ] as Array<['all' | UnitStatus, string]>
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatusFilter(key)}
+                className={`rounded-full px-2.5 py-1 font-semibold transition ${
+                  statusFilter === key
+                    ? 'bg-stone-900 text-white'
+                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -223,18 +244,16 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
                 <th className="px-4 py-3 font-semibold">Loại căn &amp; Hướng</th>
                 <th className="px-4 py-3 font-semibold text-right">DT Tim / TT</th>
                 <th className="px-4 py-3 font-semibold text-right">Giá VN / NN (chưa VAT)</th>
-                <th className="px-4 py-3 font-semibold text-center">Tình trạng</th>
+                <th className="px-4 py-3 font-semibold text-center">Trạng thái &amp; Người cập nhật</th>
                 <th className="px-4 py-3 font-semibold text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
               {filtered.map((u) => {
-                const isDeposited = u.status === 'deposited';
+                const st: UnitStatus = u.status || 'available';
+                const meta = UNIT_STATUS_META[st];
                 return (
-                <tr
-                  key={u.id}
-                  className={isDeposited ? 'bg-red-50/60 hover:bg-red-50' : 'hover:bg-amber-50/40'}
-                >
+                <tr key={u.id} className={meta.rowClass}>
                   <td className="px-4 py-3">
                     <div className="font-bold text-stone-900">{u.code}</div>
                     {u.pin && (
@@ -270,14 +289,29 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
                     </div>
                   </td>
                   <td className="px-4 py-3 text-center">
-                    {isDeposited ? (
-                      <span className="inline-flex rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                        Đã cọc
-                      </span>
-                    ) : (
-                      <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    <select
+                      value={st}
+                      onChange={(e) => onQuickStatusChange(u.id, e.target.value as UnitStatus)}
+                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-bold focus:outline-none ${meta.badgeClass}`}
+                    >
+                      <option value="available" className="bg-white text-stone-900">
                         Còn hàng
-                      </span>
+                      </option>
+                      <option value="booking" className="bg-white text-stone-900">
+                        Giữ chỗ
+                      </option>
+                      <option value="deposited" className="bg-white text-stone-900">
+                        Đã cọc
+                      </option>
+                      <option value="signed" className="bg-white text-stone-900">
+                        Đã ký HĐMB
+                      </option>
+                    </select>
+                    {u.updatedByName && (
+                      <div className="mt-1 text-[10px] leading-tight text-stone-500">
+                        <strong className="text-stone-700">{u.updatedByName}</strong>
+                        {u.updatedAt ? ` · ${formatTimeVN(u.updatedAt)}` : ''}
+                      </div>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -504,13 +538,15 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
                     onChange={(e) =>
                       setEditingUnit({
                         ...editingUnit,
-                        status: e.target.value as 'available' | 'deposited',
+                        status: e.target.value as UnitStatus,
                       })
                     }
                     className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
                   >
                     <option value="available">Còn hàng</option>
+                    <option value="booking">Giữ chỗ</option>
                     <option value="deposited">Đã cọc</option>
+                    <option value="signed">Đã ký HĐMB</option>
                   </select>
                 </label>
 
