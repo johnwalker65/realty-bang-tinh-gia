@@ -44,8 +44,8 @@ export const FloorPlanPinEditor: React.FC<FloorPlanPinEditorProps> = ({
     setDraftPin({
       x: Number(x.toFixed(2)),
       y: Number(y.toFixed(2)),
-      width: Number(Math.max(width, 3.5).toFixed(2)),
-      height: Number(Math.max(height, 8).toFixed(2)),
+      width: Number(Math.max(width, 1.8).toFixed(2)),
+      height: Number(Math.max(height, 5).toFixed(2)),
     });
   };
 
@@ -57,7 +57,7 @@ export const FloorPlanPinEditor: React.FC<FloorPlanPinEditorProps> = ({
 
     if (dx < 1.2 && dy < 1.2) {
       // Single click: đặt khung mặc định quanh điểm click
-      const defaultW = pin?.width || 5.2;
+      const defaultW = pin?.width || 3.6;
       const defaultH = pin?.height || 13;
       onChange({
         x: Number(Math.max(0, Math.min(100 - defaultW, pos.x - defaultW / 2)).toFixed(2)),
@@ -93,42 +93,44 @@ export const FloorPlanPinEditor: React.FC<FloorPlanPinEditorProps> = ({
         )}
       </div>
 
-      <div
-        ref={containerRef}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={() => {
-          if (dragStart && draftPin) {
-            onChange(draftPin);
-          }
-          setDragStart(null);
-          setDraftPin(null);
-        }}
-        className="relative cursor-crosshair select-none overflow-hidden rounded-lg border-2 border-dashed border-stone-300 bg-stone-50"
-      >
-        <img
-          src={imageDataUrl}
-          alt="Mặt bằng tầng"
-          draggable={false}
-          className="block w-full h-auto max-h-[260px] object-contain mx-auto pointer-events-none"
-        />
-        {activePin && (
-          <div
-            className="pointer-events-none absolute flex items-center justify-center rounded-[3px] border-2 border-white shadow-md"
-            style={{
-              left: `${activePin.x}%`,
-              top: `${activePin.y}%`,
-              width: `${activePin.width}%`,
-              height: `${activePin.height}%`,
-              backgroundColor: 'rgba(217, 30, 42, 0.86)',
-            }}
-          >
-            <span className="whitespace-nowrap rounded bg-[#B8141F] px-1.5 py-[1px] text-[10px] font-bold text-white shadow">
-              {unitCode || 'MÃ CĂN'}
-            </span>
-          </div>
-        )}
+      <div className="flex justify-center overflow-hidden rounded-lg border-2 border-dashed border-stone-300 bg-stone-50">
+        <div
+          ref={containerRef}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={() => {
+            if (dragStart && draftPin) {
+              onChange(draftPin);
+            }
+            setDragStart(null);
+            setDraftPin(null);
+          }}
+          className="relative inline-block max-w-full cursor-crosshair select-none"
+        >
+          <img
+            src={imageDataUrl}
+            alt="Mặt bằng tầng"
+            draggable={false}
+            className="block h-auto max-h-[260px] w-auto max-w-full pointer-events-none"
+          />
+          {activePin && (
+            <div
+              className="pointer-events-none absolute flex items-center justify-center rounded-[2px] border-[1.5px] border-white shadow-[0_0_0_1.5px_#B8141F,0_2px_6px_rgba(0,0,0,0.28)]"
+              style={{
+                left: `${activePin.x}%`,
+                top: `${activePin.y}%`,
+                width: `${activePin.width}%`,
+                height: `${activePin.height}%`,
+                backgroundColor: 'rgba(217, 30, 42, 0.84)',
+              }}
+            >
+              <span className="z-10 whitespace-nowrap rounded bg-[#B8141F] px-1.5 py-[1px] text-[9.5px] font-bold text-white shadow">
+                {unitCode || 'MÃ CĂN'}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       {pin && (
@@ -137,9 +139,9 @@ export const FloorPlanPinEditor: React.FC<FloorPlanPinEditorProps> = ({
             <span className="text-stone-600">Rộng ({pin.width}%)</span>
             <input
               type="range"
-              min={3}
+              min={1.5}
               max={25}
-              step={0.5}
+              step={0.2}
               value={pin.width}
               onChange={(e) => onChange({ ...pin, width: Number(e.target.value) })}
               className="w-24 accent-red-600"
@@ -149,7 +151,7 @@ export const FloorPlanPinEditor: React.FC<FloorPlanPinEditorProps> = ({
             <span className="text-stone-600">Cao ({pin.height}%)</span>
             <input
               type="range"
-              min={6}
+              min={4}
               max={35}
               step={0.5}
               value={pin.height}

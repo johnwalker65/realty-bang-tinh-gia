@@ -7,6 +7,7 @@ import {
 } from '../types';
 import { formatNumberVN, formatVND } from '../utils/calculator';
 import { downloadExcelTemplate, parseUnitsFromExcel } from '../utils/excel';
+import { normalizeWinCityUnitFloorPlan } from '../utils/winCityFloorMap';
 import { FloorPlanPinEditor } from './FloorPlanPinEditor';
 import { formatTimeVN } from './SyncAndLogModal';
 import {
@@ -96,10 +97,11 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
   const handleSaveModal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUnit || !editingUnit.code.trim()) return;
+    const normalized = normalizeWinCityUnitFloorPlan(editingUnit);
     if (isNew) {
-      onAddUnit(editingUnit);
+      onAddUnit(normalized);
     } else {
-      onUpdateUnit(editingUnit);
+      onUpdateUnit(normalized);
     }
     setEditingUnit(null);
   };

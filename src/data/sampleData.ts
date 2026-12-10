@@ -1,9 +1,5 @@
 import { ApartmentUnit, ConsultantProfile, ProjectConfig } from '../types';
-import {
-  SAMPLE_FLOORPLAN_VIC1_SVG,
-  SAMPLE_FLOORPLAN_VIC2_SVG,
-  SAMPLE_LAYOUT_D2_SVG,
-} from '../utils/sampleArtwork';
+import { normalizeWinCityUnitFloorPlan } from '../utils/winCityFloorMap';
 
 export const DEFAULT_CONSULTANT: ConsultantProfile = {
   name: '',
@@ -742,19 +738,37 @@ export const INITIAL_PROJECTS: ProjectConfig[] = [
         id: 'fp-vic1',
         name: 'MẶT BẰNG TẦNG 06–22 · VIC-1',
         building: 'VIC-1',
-        imageDataUrl: SAMPLE_FLOORPLAN_VIC1_SVG,
+        imageDataUrl: 'assets/win-city/fp-vic1-6-22.jpg',
       },
       {
         id: 'fp-vic2',
         name: 'MẶT BẰNG TẦNG 05–22 · VIC-2',
         building: 'VIC-2',
-        imageDataUrl: SAMPLE_FLOORPLAN_VIC2_SVG,
+        imageDataUrl: 'assets/win-city/fp-vic2-5-22.jpg',
       },
       {
         id: 'fp-vic12-real',
-        name: 'MẶT BẰNG ĐIỂN HÌNH TẦNG 05–22 · VIC 1.2',
+        name: 'MẶT BẰNG CHI TIẾT TẦNG 05–22 · BLOCK C1.2 (VIC 1.2)',
         building: 'VIC-1',
         imageDataUrl: 'assets/win-city/fp-vic12-5-22.jpg',
+      },
+      {
+        id: 'fp-vic21-real',
+        name: 'MẶT BẰNG CHI TIẾT TẦNG 05–22 · BLOCK C2.1 (VIC 2.1)',
+        building: 'VIC-2',
+        imageDataUrl: 'assets/win-city/fp-vic21-5-22.jpg',
+      },
+      {
+        id: 'fp-vic22-real',
+        name: 'MẶT BẰNG CHI TIẾT TẦNG 05–22 · BLOCK C2.2 (VIC 2.2)',
+        building: 'VIC-2',
+        imageDataUrl: 'assets/win-city/fp-vic22-5-22.jpg',
+      },
+      {
+        id: 'fp-vic23-real',
+        name: 'MẶT BẰNG CHI TIẾT TẦNG 05–25 · BLOCK C2.3 (VIC 2.3)',
+        building: 'VIC-2',
+        imageDataUrl: 'assets/win-city/fp-vic23-5-25.jpg',
       },
     ],
     legalNote:
@@ -762,7 +776,7 @@ export const INITIAL_PROJECTS: ProjectConfig[] = [
   },
 ];
 
-export const INITIAL_UNITS: ApartmentUnit[] = [
+const RAW_INITIAL_UNITS: ApartmentUnit[] = [
   {
     id: 'unit-c12-18-06',
     projectId: 'proj-win-city',
@@ -1181,6 +1195,9 @@ export const INITIAL_UNITS: ApartmentUnit[] = [
       'https://docs.google.com/spreadsheets/d/1fp81krlZxa1xslIJV79JROHSPTk66P2jS4q_YnzPwoI/edit?usp=sharing',
     layoutId: 'layout-d2',
     floorPlanId: 'fp-vic2',
-    pin: { x: 83.1, y: 76.3, width: 6.7, height: 14.8 },
   },
 ];
+
+export const INITIAL_UNITS: ApartmentUnit[] = RAW_INITIAL_UNITS.map((u) =>
+  normalizeWinCityUnitFloorPlan(u)
+);

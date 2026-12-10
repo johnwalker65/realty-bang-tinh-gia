@@ -188,36 +188,38 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
 
         {/* CARD 2: FLOOR PLAN POSITION */}
         {floorPlan && (
-          <div className="rounded-[12px] border border-[#E5DCCD] bg-white px-5 py-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+          <div className="rounded-[12px] border border-[#E5DCCD] bg-white px-4 py-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
             <div className="mb-2 text-[10.5px] font-bold uppercase tracking-wider text-[#786F63]">
               {floorPlanTitle}
             </div>
-            <div className="relative mx-auto w-full overflow-hidden rounded-md bg-[#F8F6F1]">
-              <img
-                src={floorPlan.imageDataUrl}
-                alt={floorPlan.name}
-                className="block w-full h-auto max-h-[210px] object-contain mx-auto"
-              />
-              {/* Highlighted Unit Pin */}
-              {unit.pin && (
-                <div
-                  className="absolute flex items-center justify-center rounded-[3px] border-2 border-white shadow-md"
-                  style={{
-                    left: `${unit.pin.x}%`,
-                    top: `${unit.pin.y}%`,
-                    width: `${Math.max(unit.pin.width, 3.5)}%`,
-                    height: `${Math.max(unit.pin.height, 8)}%`,
-                    backgroundColor: 'rgba(217, 30, 42, 0.88)',
-                  }}
-                >
-                  <span
-                    className="whitespace-nowrap rounded-[3px] px-1.5 py-[1px] text-[9.5px] font-extrabold text-white shadow"
-                    style={{ backgroundColor: '#B8141F' }}
+            <div className="flex justify-center rounded-md bg-[#F8F6F1]">
+              <div className="relative inline-block max-w-full">
+                <img
+                  src={floorPlan.imageDataUrl}
+                  alt={floorPlan.name}
+                  className="block h-auto max-h-[225px] w-auto max-w-full"
+                />
+                {/* Highlighted Unit Pin */}
+                {unit.pin && (
+                  <div
+                    className="absolute flex items-center justify-center rounded-[2px] border-[1.5px] border-white shadow-[0_0_0_1.5px_#B8141F,0_2px_6px_rgba(0,0,0,0.28)]"
+                    style={{
+                      left: `${unit.pin.x}%`,
+                      top: `${unit.pin.y}%`,
+                      width: `${Math.max(unit.pin.width, 1.5)}%`,
+                      height: `${Math.max(unit.pin.height, 4)}%`,
+                      backgroundColor: 'rgba(217, 30, 42, 0.84)',
+                    }}
                   >
-                    {unit.code}
-                  </span>
-                </div>
-              )}
+                    <span
+                      className="z-10 whitespace-nowrap rounded-[3px] px-1.5 py-[1px] text-[9px] font-extrabold leading-tight text-white shadow-md"
+                      style={{ backgroundColor: '#B8141F' }}
+                    >
+                      {unit.code}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}

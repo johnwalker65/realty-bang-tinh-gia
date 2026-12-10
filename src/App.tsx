@@ -16,6 +16,7 @@ import {
   INITIAL_PROJECTS,
   INITIAL_UNITS,
 } from './data/sampleData';
+import { normalizeWinCityUnitFloorPlan } from './utils/winCityFloorMap';
 import {
   calculatePricing,
   formatVND,
@@ -60,7 +61,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 
-const STORAGE_KEY = 'bds_bang_tinh_gia_v7';
+const STORAGE_KEY = 'bds_bang_tinh_gia_v8';
 const SALE_USER_KEY = 'bds_sale_user_v1';
 const LOCAL_LOGS_KEY = 'bds_activity_logs_v1';
 
@@ -89,7 +90,9 @@ function loadSavedState(): SavedState {
         Array.isArray(parsed.projects) && parsed.projects.length > 0
           ? parsed.projects
           : INITIAL_PROJECTS,
-      units: Array.isArray(parsed.units) ? parsed.units : INITIAL_UNITS,
+      units: Array.isArray(parsed.units)
+        ? parsed.units.map((u) => normalizeWinCityUnitFloorPlan(u))
+        : INITIAL_UNITS,
       consultant: parsed.consultant || DEFAULT_CONSULTANT,
     };
   } catch {
@@ -223,25 +226,25 @@ export function App() {
       if (idx >= 0) {
         const next = [...prev];
         const base = row.unit_payload ? { ...prev[idx], ...row.unit_payload } : prev[idx];
-        next[idx] = {
+        next[idx] = normalizeWinCityUnitFloorPlan({
           ...base,
           status: row.status || 'available',
           updatedByName: row.updated_by_name || base.updatedByName,
           updatedByPhone: row.updated_by_phone || base.updatedByPhone,
           updatedAt: row.updated_at || base.updatedAt,
-        };
+        });
         return next;
       }
       if (row.unit_payload) {
         return [
           ...prev,
-          {
+          normalizeWinCityUnitFloorPlan({
             ...row.unit_payload,
             status: row.status || 'available',
             updatedByName: row.updated_by_name,
             updatedByPhone: row.updated_by_phone,
             updatedAt: row.updated_at,
-          },
+          }),
         ];
       }
       return prev;
