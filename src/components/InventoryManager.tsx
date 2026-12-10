@@ -8,6 +8,7 @@ import {
 import { formatNumberVN, formatVND } from '../utils/calculator';
 import { downloadExcelTemplate, parseUnitsFromExcel } from '../utils/excel';
 import { normalizeWinCityUnitFloorPlan } from '../utils/winCityFloorMap';
+import { normalizeCollection688Unit } from '../utils/collection688FloorMap';
 import { FloorPlanPinEditor } from './FloorPlanPinEditor';
 import { formatTimeVN } from './SyncAndLogModal';
 import {
@@ -46,6 +47,7 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | UnitStatus>('all');
+  const [visibleLimit, setVisibleLimit] = useState(60);
   const [editingUnit, setEditingUnit] = useState<ApartmentUnit | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [importNotice, setImportNotice] = useState<string | null>(null);
@@ -67,11 +69,15 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
       u.code.toLowerCase().includes(q) ||
       u.building.toLowerCase().includes(q) ||
       u.block.toLowerCase().includes(q) ||
+      u.floor.toLowerCase().includes(q) ||
       u.unitType.toLowerCase().includes(q) ||
+      u.direction.toLowerCase().includes(q) ||
       u.view.toLowerCase().includes(q) ||
       (u.updatedByName || '').toLowerCase().includes(q)
     );
   });
+
+  const visibleRows = filtered.slice(0, visibleLimit);
 
   const openCreateModal = () => {
     setIsNew(true);
@@ -97,7 +103,9 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
   const handleSaveModal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUnit || !editingUnit.code.trim()) return;
-    const normalized = normalizeWinCityUnitFloorPlan(editingUnit);
+    const normalized = normalizeCollection688Unit(
+      normalizeWinCityUnitFloorPlan(editingUnit)
+    );
     if (isNew) {
       onAddUnit(normalized);
     } else {
@@ -205,8 +213,11 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo mã căn, tòa, block, loại căn, view..."
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setVisibleLimit(60);
+              }}
+              placeholder="Tìm theo mã căn (VD: 29-18), tầng, loại căn, hướng..."
               className="w-full rounded-lg border border-stone-300 py-1.5 pl-9 pr-3 text-sm focus:border-amber-700 focus:outline-none"
             />
           </div>
@@ -224,7 +235,10 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
               <button
                 key={key}
                 type="button"
-                onClick={() => setStatusFilter(key)}
+                onClick={() => {
+                  setStatusFilter(key);
+                  setVisibleLimit(60);
+                }}
                 className={`rounded-full px-2.5 py-1 font-semibold transition ${
                   statusFilter === key
                     ? 'bg-stone-900 text-white'
@@ -251,7 +265,7 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {filtered.map((u) => {
+              {visibleRows.map((u) => {
                 const st: UnitStatus = u.status || 'available';
                 const meta = UNIT_STATUS_META[st];
                 return (
@@ -370,6 +384,19 @@ export const InventoryManager: React.FC<InventoryManagerProps> = ({
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-sm text-stone-500">
                     Chưa có căn hộ nào phù hợp. Hãy bấm "Thêm căn mới" hoặc "Import Excel".
+                  </td>
+                </tr>
+              )}
+              {filtered.length > visibleLimit && (
+                <tr>
+                  <td colSpan={7} className="bg-stone-50 px-4 py-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((n) => n + 100)}
+                      className="rounded-lg border border-stone-300 bg-white px-4 py-1.5 text-xs font-bold text-stone-700 shadow-sm hover:bg-stone-100"
+                    >
+                      Đang hiển thị {visibleRows.length}/{filtered.length} căn — Bấm xem thêm 100 căn
+                    </button>
                   </td>
                 </tr>
               )}

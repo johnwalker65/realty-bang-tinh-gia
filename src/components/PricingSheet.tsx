@@ -9,6 +9,7 @@ import {
   PricingResult,
   ProjectConfig,
 } from '../types';
+import { getProjectTheme } from '../data/themes';
 import { formatNumberVN, formatPercentVN, formatVND } from '../utils/calculator';
 
 interface PricingSheetProps {
@@ -41,8 +42,9 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
       ? `Tư vấn: ${consultant.name}${consultant.name && consultant.phone ? ' – ' : ''}${consultant.phone}`
       : '';
 
-  const primary = project.themePrimary || '#946B37';
-  const accent = project.themeAccent || '#25704A';
+  const theme = getProjectTheme(project);
+  const { primary, accent, brand } = theme;
+  const heading = { fontFamily: theme.headingFont };
   const enabledGifts = gifts.filter((g) => g.enabled && g.text.trim());
   const contractInstallments = pricing.installments.filter(
     (row) => row.kind !== 'maintenance'
@@ -59,11 +61,19 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
     <div
       ref={sheetRef}
       id="pricing-sheet-canvas"
-      className="relative w-[780px] overflow-hidden text-[#1F1D1A] select-none shadow-xl"
+      className="relative w-[780px] min-w-[780px] max-w-[780px] shrink-0 overflow-hidden select-none shadow-xl"
       style={{
-        backgroundColor: '#F5EFE4',
-        padding: '24px 26px 22px',
+        backgroundColor: theme.sheetBg,
+        color: theme.text,
+        padding: brand ? '0 26px 22px' : '24px 26px 22px',
         fontFamily: '"Be Vietnam Pro", system-ui, sans-serif',
+        ...({
+          '--s-line': theme.line,
+          '--s-soft': theme.soft,
+          '--s-head': theme.tableHead,
+          '--s-text': theme.text,
+          '--s-muted': theme.muted,
+        } as React.CSSProperties),
       }}
     >
       {/* Subtle diagonal watermark overlay */}
@@ -77,7 +87,7 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
               <div
                 key={idx}
                 className="flex items-center justify-center whitespace-nowrap text-[17px] font-semibold tracking-wide"
-                style={{ color: 'rgba(110, 92, 68, 0.065)' }}
+                style={{ color: theme.muted, opacity: 0.085 }}
               >
                 {consultantLine}
               </div>
@@ -88,90 +98,132 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
 
       <div className="relative z-10 flex flex-col gap-3.5">
         {/* HEADER */}
-        <div className="flex items-end justify-between gap-4 pb-0.5">
-          <div>
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <h1
-                className="text-[24px] font-extrabold leading-none tracking-tight uppercase"
-                style={{ color: primary }}
+        {brand ? (
+          <div className="-mx-[26px]">
+            <div className="flex h-[200px]">
+              <div
+                className="relative flex w-[340px] flex-col items-center justify-center overflow-hidden px-4 text-center text-white"
+                style={{ background: brand.headerBg }}
               >
-                {project.name}
-              </h1>
-              {project.subdivision && (
-                <span
-                  className="text-[11px] font-bold uppercase tracking-wider"
-                  style={{ color: primary, opacity: 0.85 }}
+                {brand.stripes &&
+                  [14, 30, 46, 280, 296, 312].map((left) => (
+                    <div
+                      key={left}
+                      className="absolute top-0 h-full w-[7px]"
+                      style={{ left, backgroundColor: 'rgba(255,255,255,0.08)' }}
+                    />
+                  ))}
+                <img src={brand.logo} alt={project.name} className="relative h-[108px] w-auto" />
+                {project.subdivision && (
+                  <div className="relative mt-2.5 text-[10.5px] font-bold uppercase leading-snug tracking-wider">
+                    {project.subdivision}
+                  </div>
+                )}
+              </div>
+              <img src={brand.banner} alt="" className="block h-[200px] w-[440px]" />
+            </div>
+            <div className="h-[4px]" style={{ backgroundColor: brand.rule }} />
+            <div className="flex items-center justify-between gap-4 px-[26px] pt-2.5">
+              <p className="text-[13px] font-semibold" style={{ color: theme.muted }}>
+                Bảng tính giá &amp; tiến độ thanh toán
+                {quoteDate ? ` · ${quoteDate}` : ''}
+              </p>
+              {consultantLine && (
+                <div
+                  className="text-right text-[12.5px] font-bold whitespace-nowrap"
+                  style={{ color: primary }}
                 >
-                  {project.subdivision}
-                </span>
+                  {consultantLine}
+                </div>
               )}
             </div>
-            <p className="mt-1.5 text-[12.5px] font-medium text-[#6C6255]">
-              Bảng tính giá &amp; tiến độ thanh toán
-              {quoteDate ? ` · ${quoteDate}` : ''}
-            </p>
           </div>
-          {consultantLine && (
-            <div
-              className="text-right text-[12.5px] font-bold whitespace-nowrap"
-              style={{ color: primary }}
-            >
-              {consultantLine}
+        ) : (
+          <div className="flex items-end justify-between gap-4 pb-0.5">
+            <div>
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <h1
+                  className="text-[24px] font-extrabold leading-none tracking-tight uppercase"
+                  style={{ color: primary }}
+                >
+                  {project.name}
+                </h1>
+                {project.subdivision && (
+                  <span
+                    className="text-[11px] font-bold uppercase tracking-wider"
+                    style={{ color: primary, opacity: 0.85 }}
+                  >
+                    {project.subdivision}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1.5 text-[12.5px] font-medium text-[var(--s-muted)]">
+                Bảng tính giá &amp; tiến độ thanh toán
+                {quoteDate ? ` · ${quoteDate}` : ''}
+              </p>
             </div>
-          )}
-        </div>
+            {consultantLine && (
+              <div
+                className="text-right text-[12.5px] font-bold whitespace-nowrap"
+                style={{ color: primary }}
+              >
+                {consultantLine}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* CARD 1: UNIT INFO + LAYOUT */}
-        <div className="rounded-[12px] border border-[#E5DCCD] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+        <div className="rounded-[12px] border border-[var(--s-line)] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
           <div className="grid grid-cols-[1.15fr_1fr] gap-5 items-center">
             {/* Left specs */}
             <div>
               <h2
                 className="mb-3 text-[23px] font-extrabold leading-tight"
-                style={{ color: primary }}
+                style={{ color: primary, ...heading }}
               >
                 Căn {unit.code}
               </h2>
               <div className="grid grid-cols-[118px_1fr] gap-y-[7px] text-[13px] leading-snug">
-                <span className="text-[#786F63]">Tòa / Block</span>
-                <span className="font-bold text-[#1F1D1A]">
+                <span className="text-[var(--s-muted)]">Tòa / Block</span>
+                <span className="font-bold text-[var(--s-text)]">
                   {[unit.building, unit.block].filter(Boolean).join(' · ')}
                 </span>
 
-                <span className="text-[#786F63]">Tầng / Căn</span>
-                <span className="font-bold text-[#1F1D1A]">
+                <span className="text-[var(--s-muted)]">Tầng / Căn</span>
+                <span className="font-bold text-[var(--s-text)]">
                   {[unit.floor, unit.unitNumber].filter(Boolean).join(' · ')}
                 </span>
 
-                <span className="text-[#786F63]">Loại căn</span>
-                <span className="font-bold text-[#1F1D1A]">{unit.unitType}</span>
+                <span className="text-[var(--s-muted)]">Loại căn</span>
+                <span className="font-bold text-[var(--s-text)]">{unit.unitType}</span>
 
-                <span className="text-[#786F63]">Hướng / View</span>
-                <span className="font-bold text-[#1F1D1A]">
+                <span className="text-[var(--s-muted)]">Hướng / View</span>
+                <span className="font-bold text-[var(--s-text)]">
                   {[unit.direction, unit.view].filter(Boolean).join(' · ')}
                 </span>
 
-                <span className="text-[#786F63]">DT tim tường</span>
-                <span className="font-bold text-[#1F1D1A]">
+                <span className="text-[var(--s-muted)]">DT tim tường</span>
+                <span className="font-bold text-[var(--s-text)]">
                   {formatNumberVN(unit.builtArea, 2)} m²
                 </span>
 
-                <span className="text-[#786F63]">DT thông thủy</span>
-                <span className="font-bold text-[#1F1D1A]">
+                <span className="text-[var(--s-muted)]">DT thông thủy</span>
+                <span className="font-bold text-[var(--s-text)]">
                   {formatNumberVN(unit.usableArea, 2)} m²
                 </span>
 
-                <span className="text-[#786F63]">Phương thức</span>
-                <span className="font-bold text-[#1F1D1A]">{paymentMethod.name}</span>
+                <span className="text-[var(--s-muted)]">Phương thức</span>
+                <span className="font-bold text-[var(--s-text)]">{paymentMethod.name}</span>
               </div>
             </div>
 
             {/* Right layout image */}
             <div className="flex flex-col">
-              <div className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#786F63]">
+              <div className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--s-muted)]">
                 {layout?.name || 'LAYOUT CĂN HỘ'}
               </div>
-              <div className="flex h-[215px] w-full items-center justify-center overflow-hidden rounded-lg border border-[#F0EAE0] bg-[#FAF8F4] p-1.5">
+              <div className="flex h-[215px] w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--s-line)] bg-[var(--s-soft)] p-1.5">
                 {layout?.imageDataUrl ? (
                   <img
                     src={layout.imageDataUrl}
@@ -179,7 +231,7 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
                     className="max-h-full max-w-full object-contain"
                   />
                 ) : (
-                  <span className="text-xs text-[#9C9285]">Chưa chọn ảnh layout</span>
+                  <span className="text-xs text-[var(--s-muted)]">Chưa chọn ảnh layout</span>
                 )}
               </div>
             </div>
@@ -188,11 +240,11 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
 
         {/* CARD 2: FLOOR PLAN POSITION */}
         {floorPlan && (
-          <div className="rounded-[12px] border border-[#E5DCCD] bg-white px-4 py-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-            <div className="mb-2 text-[10.5px] font-bold uppercase tracking-wider text-[#786F63]">
+          <div className="rounded-[12px] border border-[var(--s-line)] bg-white px-4 py-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+            <div className="mb-2 text-[10.5px] font-bold uppercase tracking-wider text-[var(--s-muted)]">
               {floorPlanTitle}
             </div>
-            <div className="flex justify-center rounded-md bg-[#F8F6F1]">
+            <div className="flex justify-center rounded-md bg-[var(--s-soft)]">
               <div className="relative inline-block max-w-full">
                 <img
                   src={floorPlan.imageDataUrl}
@@ -227,9 +279,9 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
         {/* 3 KPI PRICE CARDS */}
         <div className="grid grid-cols-3 gap-3">
           {/* Card 1: List price */}
-          <div className="flex flex-col justify-center rounded-[10px] border border-[#E5DCCD] bg-white px-4 py-3.5">
-            <div className="text-[12px] font-medium text-[#786F63]">Giá CĐT (trước VAT)</div>
-            <div className="mt-1.5 text-[22px] font-extrabold tracking-tight text-[#1F1D1A]">
+          <div className="flex flex-col justify-center rounded-[10px] border border-[var(--s-line)] bg-white px-4 py-3.5">
+            <div className="text-[12px] font-medium text-[var(--s-muted)]">Giá CĐT (trước VAT)</div>
+            <div className="mt-1.5 text-[22px] font-extrabold tracking-tight text-[var(--s-text)]">
               {formatVND(pricing.listPriceBeforeVat)}
             </div>
           </div>
@@ -246,7 +298,7 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
               {pricing.appliedDiscounts.length > 0 ? (
                 <ul className="mt-1 space-y-0.5 text-[10.5px] leading-snug text-white/95">
                   {pricing.appliedDiscounts.map((d) => (
-                    <li key={d.id} className="truncate">
+                    <li key={d.id}>
                       • {d.name}
                     </li>
                   ))}
@@ -267,7 +319,7 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
             className="flex flex-col justify-center rounded-[10px] bg-white px-4 py-3.5"
             style={{ border: `1.5px solid ${primary}` }}
           >
-            <div className="text-[12px] font-medium text-[#786F63]">
+            <div className="text-[12px] font-medium text-[var(--s-muted)]">
               Giá trị HĐMB (trước VAT)
             </div>
             <div
@@ -280,14 +332,14 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
         </div>
 
         {/* VAT LINE */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-1 text-[13px] text-[#3F3A34]">
-          <div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-1 text-[13px] text-[var(--s-text)]">
+          <div className="whitespace-nowrap">
             + VAT {formatNumberVN(project.vatRate, 2)}%:{' '}
-            <strong className="font-extrabold text-[#1F1D1A]">
+            <strong className="font-extrabold text-[var(--s-text)]">
               {formatVND(pricing.vatAmount)} đ
             </strong>
           </div>
-          <div className="text-[12px] text-[#786F63]">
+          <div className="whitespace-nowrap text-[12px] text-[var(--s-muted)]">
             (Kinh phí bảo trì {formatNumberVN(project.maintenanceFeeRate, 2)}% tách riêng bên dưới)
           </div>
         </div>
@@ -295,11 +347,11 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
         {/* GRAND TOTAL BANNER (CONTRACT + VAT, EXCL. KPBT) */}
         <div
           className="rounded-[10px] px-5 py-3.5 text-white shadow-sm"
-          style={{ backgroundColor: primary }}
+          style={{ background: theme.totalBg }}
         >
           <div className="flex items-center justify-between gap-4">
             <div>
-              <div className="text-[16px] font-extrabold uppercase tracking-wide">
+              <div className="text-[16px] font-extrabold uppercase tracking-wide" style={heading}>
                 TỔNG THANH TOÁN (GỒM VAT)
               </div>
               <div className="mt-0.5 text-[11px] text-white/90">
@@ -330,9 +382,9 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
             >
               KINH PHÍ BẢO TRÌ ({formatNumberVN(project.maintenanceFeeRate, 2)}% TRƯỚC VAT)
             </div>
-            <div className="mt-0.5 text-[11px] text-[#786F63]">
+            <div className="mt-0.5 text-[11px] text-[var(--s-muted)]">
               Khoản thu riêng khi có thông báo bàn giao bất động sản · Tổng cộng gồm KPBT:{' '}
-              <strong className="text-[#3F3A34]">{formatVND(pricing.grandTotal)} đ</strong>
+              <strong className="text-[var(--s-text)]">{formatVND(pricing.grandTotal)} đ</strong>
             </div>
           </div>
           <div
@@ -350,7 +402,7 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
               <div
                 key={gift.id}
                 className="flex items-start gap-2 text-[12.5px] font-bold leading-snug"
-                style={{ color: accent }}
+                style={{ color: theme.giftText }}
               >
                 <span className="shrink-0">{gift.icon}</span>
                 <span>{gift.text}</span>
@@ -362,16 +414,16 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
         {/* PAYMENT SCHEDULE TABLE */}
         <div className="pt-1">
           <h3
-            className="mb-2 text-[12.5px] font-extrabold uppercase tracking-wide"
-            style={{ color: primary }}
+            className="mb-2 text-[13px] font-extrabold uppercase tracking-wide"
+            style={{ color: primary, ...heading }}
           >
             TIẾN ĐỘ THANH TOÁN – {paymentMethod.shortTitle || paymentMethod.name.toUpperCase()}
           </h3>
 
-          <div className="overflow-hidden rounded-lg border border-[#E5DCCD]/80">
+          <div className="overflow-hidden rounded-lg border border-[var(--s-line)]">
             <table className="w-full border-collapse text-[12px]">
               <thead>
-                <tr className="border-b border-[#DDD2C0] bg-[#EFE7D8]/70 text-[#6B6154]">
+                <tr className="border-b border-[var(--s-line)] bg-[var(--s-head)] text-[var(--s-muted)]">
                   <th className="w-[44px] py-2 pl-3 pr-2 text-left font-semibold">Đợt</th>
                   <th className="py-2 px-2 text-left font-semibold">Thời hạn thanh toán</th>
                   <th className="w-[74px] py-2 px-2 text-right font-semibold">Tỷ lệ</th>
@@ -382,21 +434,21 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
                 {contractInstallments.map((row, idx) => (
                   <tr
                     key={row.id}
-                    className={`border-b border-[#E9E0D2] ${
-                      idx % 2 === 1 ? 'bg-[#FAF6EE]/80' : 'bg-[#F5EFE4]/40'
+                    className={`border-b border-[var(--s-line)] ${
+                      idx % 2 === 1 ? 'bg-[var(--s-soft)]' : 'bg-transparent'
                     }`}
                   >
-                    <td className="py-2 pl-3 pr-2 font-medium text-[#3F3A34]">{row.label}</td>
-                    <td className="py-2 px-2 text-[#23201C]">{row.description}</td>
-                    <td className="py-2 px-2 text-right font-medium text-[#3F3A34]">
+                    <td className="py-2 pl-3 pr-2 font-medium text-[var(--s-text)]">{row.label}</td>
+                    <td className="py-2 px-2 text-[var(--s-text)]">{row.description}</td>
+                    <td className="py-2 px-2 text-right font-medium text-[var(--s-text)]">
                       {row.percentDisplay}
                     </td>
-                    <td className="py-2 pl-2 pr-3 text-right font-bold tabular-nums text-[#1F1D1A]">
+                    <td className="py-2 pl-2 pr-3 text-right font-bold tabular-nums text-[var(--s-text)]">
                       {formatVND(row.amount)}
                     </td>
                   </tr>
                 ))}
-                <tr className="border-b border-[#DDD2C0] bg-[#EFE7D8]/90 font-extrabold text-[#1F1D1A]">
+                <tr className="border-b border-[var(--s-line)] bg-[var(--s-head)] font-extrabold text-[var(--s-text)]">
                   <td className="py-2.5 pl-3 pr-2"></td>
                   <td className="py-2.5 px-2">Tổng cộng (giá trị HĐMB gồm VAT)</td>
                   <td className="py-2.5 px-2 text-right">100%</td>
@@ -405,7 +457,7 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
                   </td>
                 </tr>
                 {maintenanceRow && (
-                  <tr className="bg-white/90 font-bold text-[#3F3A34]">
+                  <tr className="bg-white/90 font-bold text-[var(--s-text)]">
                     <td className="py-2.5 pl-3 pr-2"></td>
                     <td className="py-2.5 px-2" style={{ color: primary }}>
                       {maintenanceRow.description}
@@ -428,7 +480,7 @@ export const PricingSheet: React.FC<PricingSheetProps> = ({
 
         {/* LEGAL NOTE */}
         {project.legalNote && (
-          <div className="whitespace-pre-line pt-0.5 text-[10.5px] leading-[1.45] text-[#6E6457]">
+          <div className="whitespace-pre-line pt-0.5 text-[10.5px] leading-[1.45] text-[var(--s-muted)]">
             {project.legalNote}
           </div>
         )}

@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { ApartmentUnit, UNIT_STATUS_META, UnitStatus } from '../types';
 import { normalizeWinCityUnitFloorPlan } from './winCityFloorMap';
+import { normalizeCollection688Unit } from './collection688FloorMap';
 
 export interface ExcelUnitRow {
   'Mã căn hộ': string;
@@ -224,26 +225,28 @@ export async function parseUnitsFromExcel(
     }
 
     units.push(
-      normalizeWinCityUnitFloorPlan({
-        id: `unit-imp-${Date.now()}-${index}`,
-        projectId,
-        code,
-        building,
-        block,
-        floor,
-        unitNumber,
-        unitType: unitType || '2PN – 2WC',
-        direction,
-        view,
-        builtArea: builtArea || 70,
-        usableArea: usableArea || 64,
-        listPriceBeforeVat: listPriceBeforeVat || 2_500_000_000,
-        foreignPriceBeforeVat:
-          foreignPriceBeforeVat || Math.round((listPriceBeforeVat || 2_500_000_000) * 1.05),
-        status,
-        layoutId: defaultLayoutId,
-        floorPlanId: defaultFloorPlanId,
-      })
+      normalizeCollection688Unit(
+        normalizeWinCityUnitFloorPlan({
+          id: `unit-imp-${Date.now()}-${index}`,
+          projectId,
+          code,
+          building,
+          block,
+          floor,
+          unitNumber,
+          unitType: unitType || '2PN – 2WC',
+          direction,
+          view,
+          builtArea: builtArea || 70,
+          usableArea: usableArea || 64,
+          listPriceBeforeVat: listPriceBeforeVat || 2_500_000_000,
+          foreignPriceBeforeVat:
+            foreignPriceBeforeVat || Math.round((listPriceBeforeVat || 2_500_000_000) * 1.05),
+          status,
+          layoutId: defaultLayoutId,
+          floorPlanId: defaultFloorPlanId,
+        })
+      )
     );
   });
 

@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toPng } from 'html-to-image';
 import {
   ActivityLogEntry,
   ApartmentUnit,
@@ -17,6 +16,13 @@ import {
   INITIAL_UNITS,
 } from './data/sampleData';
 import { normalizeWinCityUnitFloorPlan } from './utils/winCityFloorMap';
+import { normalizeCollection688Unit } from './utils/collection688FloorMap';
+import {
+  canNativeShareFile,
+  isMobileDevice,
+  RenderedPhotoResult,
+  renderSheetToPhotoFile,
+} from './utils/exportPhoto';
 import {
   calculatePricing,
   formatVND,
@@ -40,6 +46,9 @@ import { ProjectManager } from './components/ProjectManager';
 import { FloorPlanPinEditor } from './components/FloorPlanPinEditor';
 import { SaleGateModal } from './components/SaleGateModal';
 import { formatTimeVN, SyncAndLogModal } from './components/SyncAndLogModal';
+import { brandVars, getProjectTheme } from './data/themes';
+import { FESTIVE_PREFIX } from './data/collection688Festive';
+import { PhotoSaveModal } from './components/PhotoSaveModal';
 import {
   Building2,
   Cloud,
@@ -50,9 +59,9 @@ import {
   FileText,
   History,
   Image as ImageIcon,
-  Printer,
   RotateCcw,
   Save,
+  Search,
   Settings,
   Upload,
   User,
@@ -61,7 +70,12 @@ import {
   ZoomOut,
 } from 'lucide-react';
 
-const STORAGE_KEY = 'bds_bang_tinh_gia_v8';
+const STORAGE_KEY = 'bds_bang_tinh_gia_v9';
+// Bổ sung một lần quà miễn phí quản lý (TB 02) vào dữ liệu đã lưu
+const GIFT_ONCE_KEY = 'bds_tc688_gift_mgmt_v1';
+// Tắt một lần các ưu đãi 688 chưa xác nhận còn hiệu lực trên dữ liệu đã lưu (sau đó người dùng tự bật lại được)
+const OFF_ONCE_KEY = 'bds_tc688_discounts_off_v1';
+const OFF_ONCE_IDS = ['tc688-disc-lucky', 'tc688-disc-bk3', 'tc688-disc-happy', 'tc688-disc-24h-1'];
 const SALE_USER_KEY = 'bds_sale_user_v1';
 const LOCAL_LOGS_KEY = 'bds_activity_logs_v1';
 
@@ -72,6 +86,10 @@ interface SavedState {
   projects: ProjectConfig[];
   units: ApartmentUnit[];
   consultant: ConsultantProfile;
+}
+
+function normalizeUnitAllProjects(u: ApartmentUnit): ApartmentUnit {
+  return normalizeCollection688Unit(normalizeWinCityUnitFloorPlan(u));
 }
 
 function loadSavedState(): SavedState {
@@ -85,14 +103,54 @@ function loadSavedState(): SavedState {
       };
     }
     const parsed = JSON.parse(raw) as Partial<SavedState>;
+    const loadedProjects =
+      Array.isArray(parsed.projects) && parsed.projects.length > 0
+        ? [...parsed.projects]
+        : [...INITIAL_PROJECTS];
+    const loadedUnits = Array.isArray(parsed.units)
+      ? parsed.units.map((u) => normalizeUnitAllProjects(u))
+      : [...INITIAL_UNITS];
+
+    // Đảm bảo dự án hệ thống mới (VD: The Collection 688) luôn có mặt
+    for (const sysProj of INITIAL_PROJECTS) {
+      const index = loadedProjects.findIndex((p) => p.id === sysProj.id);
+      if (index === -1) {
+        loadedProjects.push(sysProj);
+        const sysUnits = INITIAL_UNITS.filter((u) => u.projectId === sysProj.id);
+        loadedUnits.push(...sysUnits);
+        continue;
+      }
+      // Dữ liệu đã lưu trên máy: bổ sung phương thức của chương trình mới
+      const saved = loadedProjects[index];
+      const added = sysProj.paymentMethods.filter(
+        (pm) =>
+          pm.id.startsWith(FESTIVE_PREFIX) && !saved.paymentMethods.some((x) => x.id === pm.id)
+      );
+      if (added.length > 0) {
+        loadedProjects[index] = { ...saved, paymentMethods: [...saved.paymentMethods, ...added] };
+      }
+      if (!localStorage.getItem(OFF_ONCE_KEY)) {
+        loadedProjects[index] = {
+          ...loadedProjects[index],
+          discounts: loadedProjects[index].discounts.map((d) =>
+            OFF_ONCE_IDS.includes(d.id) ? { ...d, enabled: false } : d
+          ),
+        };
+      }
+      const mgmtGift = sysProj.gifts.find((g) => g.id === 'tc688-gift-mgmt');
+      const current = loadedProjects[index];
+      if (
+        mgmtGift &&
+        !localStorage.getItem(GIFT_ONCE_KEY) &&
+        !current.gifts.some((g) => g.id === mgmtGift.id)
+      ) {
+        loadedProjects[index] = { ...current, gifts: [...current.gifts, mgmtGift] };
+      }
+    }
+
     return {
-      projects:
-        Array.isArray(parsed.projects) && parsed.projects.length > 0
-          ? parsed.projects
-          : INITIAL_PROJECTS,
-      units: Array.isArray(parsed.units)
-        ? parsed.units.map((u) => normalizeWinCityUnitFloorPlan(u))
-        : INITIAL_UNITS,
+      projects: loadedProjects,
+      units: loadedUnits,
       consultant: parsed.consultant || DEFAULT_CONSULTANT,
     };
   } catch {
@@ -164,6 +222,12 @@ export function App() {
     () => projects.find((p) => p.id === selectedProjectId) || projects[0],
     [projects, selectedProjectId]
   );
+  const theme = getProjectTheme(selectedProject);
+
+  // Màu thanh trạng thái trên điện thoại theo dự án
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary);
+  }, [theme.primary]);
 
   const projectUnits = useMemo(
     () => units.filter((u) => u.projectId === selectedProject.id),
@@ -177,7 +241,7 @@ export function App() {
   );
   const [customerType, setCustomerType] = useState<CustomerType>('vn');
 
-  const [quoteDate, setQuoteDate] = useState<string>('9/12/2026');
+  const [quoteDate, setQuoteDate] = useState<string>(formatTodayVN);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string>(
     selectedProject.paymentMethods[0]?.id || ''
   );
@@ -188,6 +252,7 @@ export function App() {
   );
   const [quoteGifts, setQuoteGifts] = useState<GiftItem[]>(selectedProject.gifts);
 
+  const [quoteUnitSearch, setQuoteUnitSearch] = useState('');
   const [showPinEditorInline, setShowPinEditorInline] = useState(false);
   const [previewScale, setPreviewScale] = useState(() => {
     if (typeof window === 'undefined') return 0.85;
@@ -197,6 +262,7 @@ export function App() {
     return 0.85;
   });
   const [isExporting, setIsExporting] = useState(false);
+  const [savedPhotoModal, setSavedPhotoModal] = useState<RenderedPhotoResult | null>(null);
 
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
@@ -206,6 +272,8 @@ export function App() {
     try {
       const payload: SavedState = { projects, units, consultant };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(OFF_ONCE_KEY, '1');
+      localStorage.setItem(GIFT_ONCE_KEY, '1');
     } catch {
       // Ignore quota exceeded
     }
@@ -226,7 +294,7 @@ export function App() {
       if (idx >= 0) {
         const next = [...prev];
         const base = row.unit_payload ? { ...prev[idx], ...row.unit_payload } : prev[idx];
-        next[idx] = normalizeWinCityUnitFloorPlan({
+        next[idx] = normalizeUnitAllProjects({
           ...base,
           status: row.status || 'available',
           updatedByName: row.updated_by_name || base.updatedByName,
@@ -238,7 +306,7 @@ export function App() {
       if (row.unit_payload) {
         return [
           ...prev,
-          normalizeWinCityUnitFloorPlan({
+          normalizeUnitAllProjects({
             ...row.unit_payload,
             status: row.status || 'available',
             updatedByName: row.updated_by_name,
@@ -395,9 +463,23 @@ export function App() {
     if (!validPm) {
       setSelectedPaymentMethodId(selectedProject.paymentMethods[0]?.id || '');
     }
+    setQuoteUnitSearch('');
     setQuoteDiscounts(selectedProject.discounts);
     setQuoteGifts(selectedProject.gifts);
   }, [selectedProject.id]);
+
+  const filteredQuoteUnits = useMemo(() => {
+    const q = quoteUnitSearch.trim().toLowerCase();
+    if (!q) return projectUnits;
+    const matches = projectUnits.filter(
+      (u) =>
+        u.code.toLowerCase().includes(q) ||
+        u.floor.toLowerCase().includes(q) ||
+        u.unitType.toLowerCase().includes(q) ||
+        u.direction.toLowerCase().includes(q)
+    );
+    return matches.length > 0 ? matches : projectUnits;
+  }, [projectUnits, quoteUnitSearch]);
 
   // Keep discounts & gifts updated if user edits them in ProjectManager
   useEffect(() => {
@@ -457,11 +539,15 @@ export function App() {
   }, [currentUnit, customerType]);
 
   const effectiveGifts = useMemo(() => {
-    if (!currentPaymentMethod.excludesFurnitureGift) return quoteGifts;
-    return quoteGifts.map((g) =>
-      /nội thất|an cường/i.test(g.text) ? { ...g, enabled: false } : g
-    );
-  }, [quoteGifts, currentPaymentMethod.excludesFurnitureGift]);
+    // Dòng "đồng mức 168 triệu" chỉ hiện với phương thức thuộc chương trình Lễ Hội
+    const festive = currentPaymentMethod.id.startsWith(FESTIVE_PREFIX);
+    return quoteGifts.map((g) => {
+      const hidden =
+        (currentPaymentMethod.excludesFurnitureGift && /nội thất|an cường/i.test(g.text)) ||
+        (g.id === 'tc688-gift-168' && !festive);
+      return hidden ? { ...g, enabled: false } : g;
+    });
+  }, [quoteGifts, currentPaymentMethod]);
 
   const pricing = useMemo(
     () =>
@@ -498,24 +584,46 @@ export function App() {
     });
   };
 
-  // Export PNG HD
-  const handleExportPng = async () => {
+  // Xuất & Lưu ảnh chuẩn Photo (tự động nhận diện ảnh & lưu vào Thư viện Ảnh trên điện thoại)
+  const handleSavePhoto = async () => {
     if (!sheetRef.current) return;
     setIsExporting(true);
     try {
-      const dataUrl = await toPng(sheetRef.current, {
-        cacheBust: true,
-        pixelRatio: 2.5,
-        backgroundColor: '#F5EFE4',
-      });
-      const link = document.createElement('a');
-      const safeCode = (currentUnit.code || 'phieu').replace(/[^a-zA-Z0-9._-]+/g, '_');
-      link.download = `BangTinhGia_${safeCode}.png`;
-      link.href = dataUrl;
-      link.click();
+      if (savedPhotoModal?.blobUrl) {
+        URL.revokeObjectURL(savedPhotoModal.blobUrl);
+      }
+      const photo = await renderSheetToPhotoFile(sheetRef.current, currentUnit.code);
+
+      if (isMobileDevice()) {
+        // Trên iPhone / Android: gọi trực tiếp bảng Lưu hình ảnh (Save Image -> Photos) nếu trình duyệt còn giữ user-gesture
+        if (canNativeShareFile(photo.file)) {
+          try {
+            await navigator.share({ files: [photo.file] });
+            URL.revokeObjectURL(photo.blobUrl);
+            return;
+          } catch (shareErr: unknown) {
+            const errName = (shareErr as { name?: string })?.name;
+            if (errName === 'AbortError') {
+              URL.revokeObjectURL(photo.blobUrl);
+              return;
+            }
+            // Nếu iOS hết thời gian gesture sau khi vẽ canvas -> mở hộp thoại 1 chạm Lưu vào Ảnh (0ms)
+          }
+        }
+        setSavedPhotoModal(photo);
+      } else {
+        // Trên máy tính: tải trực tiếp file .jpg chuẩn HD
+        const link = document.createElement('a');
+        link.download = photo.filename;
+        link.href = photo.blobUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(photo.blobUrl), 10000);
+      }
     } catch (err) {
-      console.error('Export PNG failed:', err);
-      alert('Không thể xuất ảnh PNG. Vui lòng thử lại hoặc dùng nút In / Lưu PDF.');
+      console.error('Export photo failed:', err);
+      alert('Không thể tạo file ảnh. Vui lòng tải lại trang và thử lại.');
     } finally {
       setIsExporting(false);
     }
@@ -556,7 +664,7 @@ export function App() {
   const handleResetDemo = () => {
     if (
       window.confirm(
-        'Khôi phục lại toàn bộ dữ liệu mẫu ban đầu (The Win City & The Emerald Sky)?'
+        'Khôi phục lại toàn bộ dữ liệu mặc định ban đầu (The Win City & The Collection 688)?'
       )
     ) {
       setProjects(INITIAL_PROJECTS);
@@ -564,7 +672,7 @@ export function App() {
       setConsultant(DEFAULT_CONSULTANT);
       setSelectedProjectId(INITIAL_PROJECTS[0].id);
       setSelectedUnitId(INITIAL_UNITS[0].id);
-      setQuoteDate('9/12/2026');
+      setQuoteDate(formatTodayVN());
     }
   };
 
@@ -603,23 +711,40 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-100 text-stone-900">
+    <div
+      className="min-h-screen text-stone-900"
+      style={{ backgroundColor: theme.pageBg, ...(brandVars(theme.primary) as React.CSSProperties) }}
+    >
       {/* TOP NAVIGATION */}
-      <header className="no-print sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
+      <header
+        className="no-print sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur"
+        style={
+          theme.brand
+            ? { background: theme.brand.headerBg, borderBottom: `3px solid ${theme.brand.rule}` }
+            : undefined
+        }
+      >
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex items-center gap-3">
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-white font-extrabold shadow-sm"
-              style={{ backgroundColor: selectedProject.themePrimary }}
-            >
-              BĐS
-            </div>
-            <div>
-              <div className="text-sm font-extrabold tracking-tight text-stone-900">
+            {theme.brand ? (
+              <img src={theme.brand.logo} alt={selectedProject.name} className="h-12 w-auto" />
+            ) : (
+              <div
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-white font-extrabold shadow-sm"
+                style={{ backgroundColor: theme.primary }}
+              >
+                BĐS
+              </div>
+            )}
+            <div className={theme.brand ? 'text-white' : 'text-stone-900'}>
+              <div
+                className="text-sm font-extrabold tracking-tight"
+                style={{ fontFamily: theme.headingFont }}
+              >
                 Bảng Tính Giá &amp; Tiến Độ Thanh Toán
               </div>
-              <div className="text-[11px] text-stone-500">
-                Đa dự án · Import Excel · Ghim mặt bằng · Xuất PNG/PDF gửi Zalo
+              <div className="text-[11px] opacity-80">
+                {selectedProject.name} · Lưu ảnh HD vào Photos
               </div>
             </div>
           </div>
@@ -631,7 +756,7 @@ export function App() {
               onClick={() => setActiveTab('quote')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                 activeTab === 'quote'
-                  ? 'bg-white text-stone-900 shadow-sm'
+                  ? 'bg-white text-brand-700 shadow-sm'
                   : 'text-stone-600 hover:text-stone-900'
               }`}
             >
@@ -643,7 +768,7 @@ export function App() {
               onClick={() => setActiveTab('inventory')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                 activeTab === 'inventory'
-                  ? 'bg-white text-stone-900 shadow-sm'
+                  ? 'bg-white text-brand-700 shadow-sm'
                   : 'text-stone-600 hover:text-stone-900'
               }`}
             >
@@ -655,7 +780,7 @@ export function App() {
               onClick={() => setActiveTab('projects')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                 activeTab === 'projects'
-                  ? 'bg-white text-stone-900 shadow-sm'
+                  ? 'bg-white text-brand-700 shadow-sm'
                   : 'text-stone-600 hover:text-stone-900'
               }`}
             >
@@ -671,9 +796,9 @@ export function App() {
                 type="button"
                 onClick={() => setShowSaleModal(true)}
                 title="Đổi thông tin Sale đang đăng nhập"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-xs font-bold text-brand-900 hover:bg-brand-100"
               >
-                <UserCheck className="h-3.5 w-3.5 text-amber-700" />
+                <UserCheck className="h-3.5 w-3.5 text-brand-700" />
                 <span className="max-w-[120px] truncate">{saleUser.name}</span>
               </button>
             )}
@@ -691,7 +816,7 @@ export function App() {
               {syncStatus === 'connected' ? (
                 <Cloud className="h-3.5 w-3.5 text-emerald-600" />
               ) : (
-                <CloudOff className="h-3.5 w-3.5 text-amber-600" />
+                <CloudOff className="h-3.5 w-3.5 text-brand-600" />
               )}
               <History className="h-3.5 w-3.5" />
               <span>Nhật ký</span>
@@ -742,13 +867,13 @@ export function App() {
               <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
-                    <Building2 className="h-4 w-4 text-amber-700" />
+                    <Building2 className="h-4 w-4 text-brand-700" />
                     Chọn Dự án &amp; Căn hộ
                   </h2>
                   <button
                     type="button"
                     onClick={() => setQuoteDate(formatTodayVN())}
-                    className="text-[11px] font-semibold text-amber-700 hover:underline"
+                    className="text-[11px] font-semibold text-brand-700 hover:underline"
                   >
                     Ngày hôm nay
                   </button>
@@ -770,19 +895,48 @@ export function App() {
                     </select>
                   </label>
 
-                  <label className="block col-span-2">
-                    <span className="font-semibold text-stone-700">
-                      Chọn căn từ bảng hàng ({projectUnits.length} căn)
-                    </span>
+                  <div className="col-span-2 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-stone-700">
+                        Chọn căn từ bảng hàng ({projectUnits.length} căn)
+                      </span>
+                      {quoteUnitSearch && (
+                        <span className="text-[11px] font-semibold text-emerald-700">
+                          Khớp {filteredQuoteUnits.length} căn
+                        </span>
+                      )}
+                    </div>
+                    {projectUnits.length > 25 && (
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                        <input
+                          type="text"
+                          value={quoteUnitSearch}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setQuoteUnitSearch(val);
+                            const q = val.trim().toLowerCase();
+                            if (q) {
+                              const first = projectUnits.find((u) =>
+                                u.code.toLowerCase().includes(q)
+                              );
+                              if (first) setSelectedUnitId(first.id);
+                            }
+                          }}
+                          placeholder="Gõ nhanh mã căn (VD: 29-18, 5A-12, 15-08...)"
+                          className="w-full rounded-lg border border-stone-300 bg-stone-50 py-1.5 pl-8 pr-2.5 text-xs font-medium focus:border-brand-700 focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    )}
                     <select
                       value={currentUnit.id}
                       onChange={(e) => setSelectedUnitId(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm font-semibold"
+                      className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm font-semibold"
                     >
-                      {projectUnits.map((u) => (
+                      {filteredQuoteUnits.map((u) => (
                         <option key={u.id} value={u.id}>
                           {UNIT_STATUS_META[u.status || 'available'].shortTag}
-                          {u.code} ({u.building} · {u.unitType} ·{' '}
+                          {u.code} ({u.floor} · {u.unitType} ·{' '}
                           {formatVND(
                             customerType === 'foreign'
                               ? u.foreignPriceBeforeVat || Math.round(u.listPriceBeforeVat * 1.05)
@@ -792,7 +946,7 @@ export function App() {
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </div>
 
                   {/* Quick Unit Status Switcher */}
                   <div className="col-span-2 rounded-lg border border-stone-200 bg-stone-50/80 p-2.5 space-y-1.5">
@@ -853,7 +1007,7 @@ export function App() {
                         onClick={() => handleCustomerTypeChange('vn')}
                         className={`rounded-md py-1.5 text-xs font-bold transition ${
                           customerType === 'vn'
-                            ? 'bg-white text-stone-900 shadow-sm'
+                            ? 'bg-white text-brand-700 shadow-sm'
                             : 'text-stone-600 hover:text-stone-900'
                         }`}
                       >
@@ -864,7 +1018,7 @@ export function App() {
                         onClick={() => handleCustomerTypeChange('foreign')}
                         className={`rounded-md py-1.5 text-xs font-bold transition ${
                           customerType === 'foreign'
-                            ? 'bg-white text-stone-900 shadow-sm'
+                            ? 'bg-white text-brand-700 shadow-sm'
                             : 'text-stone-600 hover:text-stone-900'
                         }`}
                       >
@@ -1160,7 +1314,7 @@ export function App() {
               {/* 3. Thông tin tư vấn viên */}
               <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm space-y-3">
                 <h2 className="flex items-center gap-1.5 text-sm font-bold text-stone-900">
-                  <User className="h-4 w-4 text-amber-700" />
+                  <User className="h-4 w-4 text-brand-700" />
                   Thông tin Tư vấn viên &amp; Watermark
                 </h2>
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -1194,7 +1348,7 @@ export function App() {
                     onChange={(e) =>
                       setConsultant({ ...consultant, showWatermark: e.target.checked })
                     }
-                    className="h-4 w-4 accent-amber-700"
+                    className="h-4 w-4 accent-brand-700"
                   />
                   Hiển thị Watermark chéo mờ tên &amp; SĐT trên phiếu (chống sao chép)
                 </label>
@@ -1231,27 +1385,17 @@ export function App() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleExportPng}
+                    onClick={handleSavePhoto}
                     disabled={isExporting}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
-                    style={{ backgroundColor: selectedProject.themeAccent }}
+                    className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
+                    style={{ background: theme.totalBg }}
                   >
                     {isExporting ? (
                       <Download className="h-4 w-4 animate-bounce" />
                     ) : (
                       <ImageIcon className="h-4 w-4" />
                     )}
-                    {isExporting ? 'Đang xuất ảnh...' : 'Xuất ảnh PNG (HD gửi Zalo)'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95"
-                    style={{ backgroundColor: selectedProject.themePrimary }}
-                  >
-                    <Printer className="h-4 w-4" />
-                    In / Lưu PDF
+                    {isExporting ? 'Đang tạo ảnh HD...' : 'Lưu ảnh vào máy (Photos / Zalo)'}
                   </button>
                 </div>
               </div>
@@ -1388,6 +1532,17 @@ export function App() {
           onReconnect={() => setSyncNonce((n) => n + 1)}
           onPushAllToServer={handlePushAllToServer}
           onClose={() => setShowSyncModal(false)}
+        />
+      )}
+
+      {/* Mobile Photo Save Sheet */}
+      {savedPhotoModal && (
+        <PhotoSaveModal
+          photo={savedPhotoModal}
+          onClose={() => {
+            URL.revokeObjectURL(savedPhotoModal.blobUrl);
+            setSavedPhotoModal(null);
+          }}
         />
       )}
     </div>

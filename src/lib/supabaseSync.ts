@@ -113,7 +113,8 @@ export async function fetchAllRemoteUnitStates(): Promise<RemoteUnitStateRow[]> 
   const { data, error } = await client
     .from('unit_states')
     .select('*')
-    .order('updated_at', { ascending: false });
+    .order('updated_at', { ascending: false })
+    .limit(2500);
   if (error) throw error;
   return (data || []) as RemoteUnitStateRow[];
 }
@@ -170,10 +171,14 @@ export async function pushBulkUnitsToRemote(
     updated_at: u.updatedAt || now,
     unit_payload: u,
   }));
-  const { error } = await client
-    .from('unit_states')
-    .upsert(rows, { onConflict: 'unit_id' });
-  if (error) throw error;
+  const CHUNK_SIZE = 150;
+  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + CHUNK_SIZE);
+    const { error } = await client
+      .from('unit_states')
+      .upsert(chunk, { onConflict: 'unit_id' });
+    if (error) throw error;
+  }
 }
 
 export async function deleteRemoteUnitState(unitId: string): Promise<void> {

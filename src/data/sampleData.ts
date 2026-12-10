@@ -1,5 +1,6 @@
 import { ApartmentUnit, ConsultantProfile, ProjectConfig } from '../types';
 import { normalizeWinCityUnitFloorPlan } from '../utils/winCityFloorMap';
+import { COLLECTION_688_PROJECT, COLLECTION_688_UNITS } from './collection688Data';
 
 export const DEFAULT_CONSULTANT: ConsultantProfile = {
   name: '',
@@ -774,6 +775,7 @@ export const INITIAL_PROJECTS: ProjectConfig[] = [
     legalNote:
       'Ưu đãi trừ lần lượt theo mục XVI TB CSBH, trên giá CĐT chưa VAT, chưa KPBT. VAT (tạm tính) = (giá trị HĐMB trước VAT − giá đất được trừ 963.404 đ/m² × DT tim tường) × VAT. Tiền đặt cọc nằm trong đợt 1. Đợt bàn giao đã gồm VAT của đợt GCN; đợt GCN 5% không gồm VAT. Kinh phí bảo trì thu khi bàn giao.\nSố liệu mang tính tham khảo theo tài liệu CĐT (TB CSBH số TBCSN4.01-26, áp dụng 05/12/2026 – 24/01/2027 hoặc đến khi có TB thay thế); giá và tiến độ chính thức theo HĐMB và phụ lục của Chủ đầu tư.',
   },
+  COLLECTION_688_PROJECT,
 ];
 
 const RAW_INITIAL_UNITS: ApartmentUnit[] = [
@@ -1198,6 +1200,7 @@ const RAW_INITIAL_UNITS: ApartmentUnit[] = [
   },
 ];
 
-export const INITIAL_UNITS: ApartmentUnit[] = RAW_INITIAL_UNITS.map((u) =>
-  normalizeWinCityUnitFloorPlan(u)
-);
+export const INITIAL_UNITS: ApartmentUnit[] = [
+  ...RAW_INITIAL_UNITS.map((u) => normalizeWinCityUnitFloorPlan(u)),
+  ...COLLECTION_688_UNITS,
+];

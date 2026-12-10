@@ -689,7 +689,7 @@ export const ProjectManager: React.FC<ProjectManagerProps> = ({
                       <option value="maintenance">KPBT (%)</option>
                       <option value="certificate">Đợt GCN/Sổ hồng (%)</option>
                     </select>
-                    {ins.kind === 'deposit' ? (
+                    {ins.kind === 'deposit' || ins.fixedAmount !== undefined ? (
                       <input
                         type="number"
                         step="1000000"

@@ -63,6 +63,8 @@ export interface DiscountItem {
   value: number;
   /** Áp dụng mặc định hay không */
   enabled: boolean;
+  /** Nếu true: số tiền ưu đãi cố định đã gồm VAT (VD The Collection 688: 30tr, 60tr, 90tr gồm VAT) */
+  includesVat?: boolean;
   /** Tùy chọn: tự động đổi mức tiền theo loại căn (Studio/1PN, 1PN+/2PN, 3PN/Dualkey) */
   unitTierValues?: {
     studio1pn: number;
@@ -91,8 +93,10 @@ export interface PaymentInstallmentTemplate {
   description: string; // Thời hạn thanh toán
   percent: number; // 0 cho đặt cọc, 10, 75, 2, 5...
   kind: InstallmentKind;
-  /** Chỉ áp dụng khi kind === 'deposit' */
+  /** Số tiền cố định: tiền đặt cọc, hoặc đợt thường thu đúng một số tiền (VD 118 triệu) */
   fixedAmount?: number;
+  /** Nếu true: đợt này thu cho đủ `percent`% cộng dồn (trừ các đợt đã đóng) */
+  isTopUp?: boolean;
 }
 
 export interface PaymentMethod {

@@ -74,26 +74,29 @@ export function calculatePricing(
 
   let runningPrice = listPriceBeforeVat;
   const appliedDiscounts: Array<{ id: string; name: string; amount: number }> = [];
+  const vatFactor = 1 + (project.vatRate || 0) / 100;
 
   for (const d of activeDiscounts) {
     if (!d.enabled) continue;
     const effectiveVal = resolveDiscountValue(d, unit.unitType);
     const rawAmount =
       d.type === 'percent'
-        ? Math.round((runningPrice * effectiveVal) / 100)
-        : Math.round(effectiveVal);
+        ? (runningPrice * effectiveVal) / 100
+        : d.includesVat
+          ? effectiveVal / vatFactor
+          : effectiveVal;
     const amount = Math.max(0, Math.min(rawAmount, runningPrice));
     runningPrice -= amount;
     appliedDiscounts.push({
       id: d.id,
       name: resolveDiscountDisplayName(d, unit.unitType),
-      amount,
+      amount: Math.round(amount),
     });
   }
 
   // Chiết khấu theo Phương thức thanh toán (mục XVI.4)
   if (paymentMethod.discountPercent && paymentMethod.discountPercent > 0) {
-    const pmDiscAmt = Math.round((runningPrice * paymentMethod.discountPercent) / 100);
+    const pmDiscAmt = (runningPrice * paymentMethod.discountPercent) / 100;
     const amount = Math.max(0, Math.min(pmDiscAmt, runningPrice));
     runningPrice -= amount;
     appliedDiscounts.push({
@@ -101,15 +104,14 @@ export function calculatePricing(
       name:
         paymentMethod.discountLabel ||
         `Chiết khấu PTTT ${formatNumberVN(paymentMethod.discountPercent, 2)}%`,
-      amount,
+      amount: Math.round(amount),
     });
   }
 
-  const totalDiscountAmount = listPriceBeforeVat - runningPrice;
+  const contractPriceBeforeVat = Math.round(runningPrice);
+  const totalDiscountAmount = listPriceBeforeVat - contractPriceBeforeVat;
   const totalDiscountPercent =
     listPriceBeforeVat > 0 ? (totalDiscountAmount / listPriceBeforeVat) * 100 : 0;
-
-  const contractPriceBeforeVat = runningPrice;
 
   const landDeductionTotal = Math.round(
     (project.landDeductionPerSqm || 0) * Math.max(0, unit.builtArea || 0)
@@ -185,6 +187,25 @@ export function calculatePricing(
           label: item.label,
           description: item.description,
           percentDisplay: `${formatNumberVN(item.percent, 2)}%`,
+          amount: amt,
+          kind: item.kind,
+        };
+      }
+
+      // Đợt thu số tiền cố định, hoặc thu cho đủ % cộng dồn
+      if (item.kind === 'standard' && (item.fixedAmount !== undefined || item.isTopUp)) {
+        const amt = item.isTopUp
+          ? Math.max(
+              0,
+              Math.round((contractPriceWithVat * item.percent) / 100) - allocatedContractWithVat
+            )
+          : Math.round(item.fixedAmount || 0);
+        allocatedContractWithVat += amt;
+        return {
+          id: item.id,
+          label: item.label,
+          description: item.description,
+          percentDisplay: item.isTopUp ? `Đủ ${formatNumberVN(item.percent, 2)}%` : '—',
           amount: amt,
           kind: item.kind,
         };
