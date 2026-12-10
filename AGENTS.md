@@ -36,12 +36,17 @@ Chủ dự án trao đổi bằng tiếng Việt.
 7. **The Win City**: tắt sẵn ưu đãi "Cọc 50tr 05–06/12" (10 triệu) vì đã quá ngày.
 8. **Shophouse 688** chưa có layout và mặt bằng tầng nên để trống (không tự gán ảnh).
 9. **Hình trên phiếu**: Win City dùng phối cảnh toàn khu từ thewincity.vn; 688 dùng phối cảnh tháp lúc hoàng hôn trong khung cao hơn (`bannerWidth`/`bannerHeight` trong `themes.ts`, mặc định 440 × 200).
+   - File đang dùng: `wincity-banner-1126.jpg` (nguồn: `thewincity.vn/wp-content/uploads/2026/11/TONG-THE-TOAN-KHU-A-BAN-DEM-NEW.jpg`) và `collection688-tower.jpg` (cắt từ `D:/Real Estate/688/2. HÌNH PHỐI CẢNH DỰ ÁN/Ảnh raw/1. PC dự án/PC dự án.png`, bỏ phần logo góc).
+   - Chủ dự án muốn hình đại diện 688 **lấy tòa tháp làm trọng tâm**; hình toàn cảnh có metro, tháp nhỏ ở một bên đã bị từ chối.
+   - Đổi hình thì đặt **tên file mới** để máy người dùng không giữ hình cũ trong bộ nhớ đệm.
+
+Mục 1–9 đã đẩy lên web trong ngày 10/12/2026.
 
 ## Quyền Admin
 
 - Bảng hàng & Excel, Quản lý Dự án, Cài đặt đồng bộ, Sao lưu/Nạp JSON/Mẫu và sửa giá/thông số căn chỉ hiện khi đăng nhập Admin (`src/lib/adminAuth.ts`). Sale vẫn đổi trạng thái căn và bật/tắt ưu đãi trên phiếu.
 - Admin là tài khoản Supabase Auth có `app_metadata.role = "admin"`. Không đặt mật khẩu hay email admin trong repo.
-- Khóa phía máy chủ: `supabase_admin_lock.sql` (chủ dự án tự chạy trong Supabase).
+- Khóa phía máy chủ: `supabase_admin_lock.sql` (chủ dự án tự chạy trong Supabase). Đã chạy ngày 10/12/2026.
 - Dự án, chính sách, ưu đãi **không đồng bộ** giữa các máy (chỉ trạng thái/dữ liệu căn đồng bộ). Muốn đổi chính sách cho cả team phải sửa trong `src/data` rồi deploy.
 
 ## Dữ liệu đã lưu trên máy người dùng
@@ -53,3 +58,4 @@ App giữ dự án trong `localStorage` (`bds_bang_tinh_gia_v9`). Sửa dữ li�
 - **Thông báo 08/TC.688 (04/11/2026)** chưa có file. So với TB 05, app đang khác: Ưu đãi 1 CK 3% (TB 05 không ghi), Ưu đãi 2 4,5% (TB 05: 3%), Vượt 30/50/70% là 9,5/11,5/12,5% (TB 05: 8/10/11%). "Ưu đãi đặc biệt" và "Vượt 95%" không có trong TB 05.
 - Chính sách lễ hội không nói rõ chiết khấu theo phương thức có giữ khi mua theo chương trình 168 triệu không; app đang giữ.
 - Chưa thử lưu ảnh trên iPhone/Android thật.
+- Chưa xác nhận đăng nhập Admin bằng tài khoản thật trên web.
