@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 
 interface SyncAndLogModalProps {
+  isAdmin: boolean;
   logs: ActivityLogEntry[];
   syncStatus: 'disconnected' | 'connecting' | 'connected' | 'error';
   syncError: string | null;
@@ -38,6 +39,7 @@ export function formatTimeVN(iso: string): string {
 }
 
 export const SyncAndLogModal: React.FC<SyncAndLogModalProps> = ({
+  isAdmin,
   logs,
   syncStatus,
   syncError,
@@ -85,22 +87,24 @@ export const SyncAndLogModal: React.FC<SyncAndLogModalProps> = ({
               <History className="h-3.5 w-3.5" />
               Nhật ký cập nhật ({logs.length})
             </button>
-            <button
-              type="button"
-              onClick={() => setTab('sync')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
-                tab === 'sync'
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-              }`}
-            >
-              {syncStatus === 'connected' ? (
-                <Cloud className="h-3.5 w-3.5 text-emerald-400" />
-              ) : (
-                <CloudOff className="h-3.5 w-3.5 text-amber-500" />
-              )}
-              Cài đặt Đồng bộ Team
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setTab('sync')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
+                  tab === 'sync'
+                    ? 'bg-stone-900 text-white'
+                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                }`}
+              >
+                {syncStatus === 'connected' ? (
+                  <Cloud className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <CloudOff className="h-3.5 w-3.5 text-amber-500" />
+                )}
+                Cài đặt Đồng bộ Team
+              </button>
+            )}
           </div>
 
           <button
@@ -162,7 +166,7 @@ export const SyncAndLogModal: React.FC<SyncAndLogModalProps> = ({
             </div>
           )}
 
-          {tab === 'sync' && (
+          {isAdmin && tab === 'sync' && (
             <div className="space-y-4">
               {/* Status banner */}
               <div

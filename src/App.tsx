@@ -48,6 +48,8 @@ import { SaleGateModal } from './components/SaleGateModal';
 import { formatTimeVN, SyncAndLogModal } from './components/SyncAndLogModal';
 import { brandVars, getProjectTheme } from './data/themes';
 import { FESTIVE_PREFIX } from './data/collection688Festive';
+import { AdminLoginModal } from './components/AdminLoginModal';
+import { signOutAdmin, useAdmin } from './lib/adminAuth';
 import { PhotoSaveModal } from './components/PhotoSaveModal';
 import {
   Building2,
@@ -58,6 +60,8 @@ import {
   FileSpreadsheet,
   FileText,
   History,
+  Lock,
+  LockOpen,
   Image as ImageIcon,
   RotateCcw,
   Save,
@@ -222,8 +226,13 @@ export function App() {
   >('disconnected');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncNonce, setSyncNonce] = useState(0);
+  const isAdmin = useAdmin(syncNonce);
+  useEffect(() => {
+    if (!isAdmin) setActiveTab('quote');
+  }, [isAdmin]);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('quote');
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
     initial.projects[0]?.id || ''
   );
@@ -774,30 +783,34 @@ export function App() {
               <FileText className="h-3.5 w-3.5" />
               Tạo phiếu &amp; Xuất ảnh
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('inventory')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                activeTab === 'inventory'
-                  ? 'bg-white text-brand-700 shadow-sm'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              Bảng hàng &amp; Excel ({projectUnits.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('projects')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                activeTab === 'projects'
-                  ? 'bg-white text-brand-700 shadow-sm'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <Settings className="h-3.5 w-3.5" />
-              Quản lý Dự án ({projects.length})
-            </button>
+            {isAdmin && (
+              <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('inventory')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  activeTab === 'inventory'
+                    ? 'bg-white text-brand-700 shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                Bảng hàng &amp; Excel ({projectUnits.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('projects')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  activeTab === 'projects'
+                    ? 'bg-white text-brand-700 shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <Settings className="h-3.5 w-3.5" />
+                Quản lý Dự án ({projects.length})
+              </button>
+              </>
+            )}
           </nav>
 
           {/* Sale User, Sync/Logs, Backup */}
@@ -833,36 +846,49 @@ export function App() {
               <span>Nhật ký</span>
             </button>
 
+            {isAdmin && (
+              <>
+              <button
+                type="button"
+                onClick={handleBackupJson}
+                title="Sao lưu toàn bộ dữ liệu ra file JSON"
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              >
+                <Save className="h-3.5 w-3.5" /> Sao lưu
+              </button>
+              <button
+                type="button"
+                onClick={() => backupInputRef.current?.click()}
+                title="Khôi phục dữ liệu từ file JSON"
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              >
+                <Upload className="h-3.5 w-3.5" /> Nạp JSON
+              </button>
+              <input
+                ref={backupInputRef}
+                type="file"
+                accept="application/json"
+                onChange={handleRestoreJson}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={handleResetDemo}
+                title="Khôi phục dữ liệu mẫu"
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Mẫu
+              </button>
+              </>
+            )}
             <button
               type="button"
-              onClick={handleBackupJson}
-              title="Sao lưu toàn bộ dữ liệu ra file JSON"
+              onClick={() => (isAdmin ? signOutAdmin() : setShowAdminLogin(true))}
+              title={isAdmin ? 'Thoát quyền Admin' : 'Đăng nhập Admin'}
               className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
             >
-              <Save className="h-3.5 w-3.5" /> Sao lưu
-            </button>
-            <button
-              type="button"
-              onClick={() => backupInputRef.current?.click()}
-              title="Khôi phục dữ liệu từ file JSON"
-              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
-            >
-              <Upload className="h-3.5 w-3.5" /> Nạp JSON
-            </button>
-            <input
-              ref={backupInputRef}
-              type="file"
-              accept="application/json"
-              onChange={handleRestoreJson}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={handleResetDemo}
-              title="Khôi phục dữ liệu mẫu"
-              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-50"
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Mẫu
+              {isAdmin ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+              {isAdmin ? 'Thoát Admin' : 'Admin'}
             </button>
           </div>
         </div>
@@ -1055,6 +1081,7 @@ export function App() {
                       type="number"
                       step="1000000"
                       value={effectiveUnit.listPriceBeforeVat}
+                      readOnly={!isAdmin}
                       onChange={(e) =>
                         updateCurrentUnit(
                           customerType === 'foreign'
@@ -1068,160 +1095,162 @@ export function App() {
                 </div>
 
                 {/* Quick Edit Details */}
-                <details className="rounded-lg border border-stone-200 bg-stone-50/70 p-2.5 text-xs">
-                  <summary className="cursor-pointer font-semibold text-stone-700">
-                    Chỉnh nhanh thông số căn &amp; vị trí mặt bằng
-                  </summary>
-                  <div className="mt-2.5 grid grid-cols-2 gap-2">
-                    <label>
-                      <span className="text-stone-600">Mã căn</span>
-                      <input
-                        value={currentUnit.code}
-                        onChange={(e) => updateCurrentUnit({ code: e.target.value })}
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">Tòa</span>
-                      <input
-                        value={currentUnit.building}
-                        onChange={(e) => updateCurrentUnit({ building: e.target.value })}
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">Block</span>
-                      <input
-                        value={currentUnit.block}
-                        onChange={(e) => updateCurrentUnit({ block: e.target.value })}
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">Tầng</span>
-                      <input
-                        value={currentUnit.floor}
-                        onChange={(e) => updateCurrentUnit({ floor: e.target.value })}
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">Số căn</span>
-                      <input
-                        value={currentUnit.unitNumber}
-                        onChange={(e) => updateCurrentUnit({ unitNumber: e.target.value })}
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">Loại căn</span>
-                      <input
-                        value={currentUnit.unitType}
-                        onChange={(e) => updateCurrentUnit({ unitType: e.target.value })}
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">Hướng</span>
-                      <input
-                        value={currentUnit.direction}
-                        onChange={(e) => updateCurrentUnit({ direction: e.target.value })}
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">View</span>
-                      <input
-                        value={currentUnit.view}
-                        onChange={(e) => updateCurrentUnit({ view: e.target.value })}
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">DT tim tường (m²)</span>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={currentUnit.builtArea}
-                        onChange={(e) =>
-                          updateCurrentUnit({ builtArea: Number(e.target.value) })
-                        }
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">DT thông thủy (m²)</span>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={currentUnit.usableArea}
-                        onChange={(e) =>
-                          updateCurrentUnit({ usableArea: Number(e.target.value) })
-                        }
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-stone-600">Layout 3D</span>
-                      <select
-                        value={currentUnit.layoutId || ''}
-                        onChange={(e) =>
-                          updateCurrentUnit({ layoutId: e.target.value || undefined })
-                        }
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      >
-                        <option value="">-- Không --</option>
-                        {selectedProject.layouts.map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span className="text-stone-600">Mặt bằng tầng</span>
-                      <select
-                        value={currentUnit.floorPlanId || ''}
-                        onChange={(e) =>
-                          updateCurrentUnit({ floorPlanId: e.target.value || undefined })
-                        }
-                        className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
-                      >
-                        <option value="">-- Không --</option>
-                        {selectedProject.floorPlans.map((fp) => (
-                          <option key={fp.id} value={fp.id}>
-                            {fp.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-
-                  {currentFloorPlan && (
-                    <div className="mt-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setShowPinEditorInline((v) => !v)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                      >
-                        <Crosshair className="h-3.5 w-3.5" />
-                        {showPinEditorInline
-                          ? 'Ẩn khung chấm vị trí mặt bằng'
-                          : 'Chấm / chỉnh vị trí căn trên mặt bằng'}
-                      </button>
-                      {showPinEditorInline && (
-                        <div className="mt-2">
-                          <FloorPlanPinEditor
-                            imageDataUrl={currentFloorPlan.imageDataUrl}
-                            unitCode={currentUnit.code}
-                            pin={currentUnit.pin}
-                            onChange={(pin) => updateCurrentUnit({ pin })}
-                          />
-                        </div>
-                      )}
+                {isAdmin && (
+                  <details className="rounded-lg border border-stone-200 bg-stone-50/70 p-2.5 text-xs">
+                    <summary className="cursor-pointer font-semibold text-stone-700">
+                      Chỉnh nhanh thông số căn &amp; vị trí mặt bằng
+                    </summary>
+                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                      <label>
+                        <span className="text-stone-600">Mã căn</span>
+                        <input
+                          value={currentUnit.code}
+                          onChange={(e) => updateCurrentUnit({ code: e.target.value })}
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">Tòa</span>
+                        <input
+                          value={currentUnit.building}
+                          onChange={(e) => updateCurrentUnit({ building: e.target.value })}
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">Block</span>
+                        <input
+                          value={currentUnit.block}
+                          onChange={(e) => updateCurrentUnit({ block: e.target.value })}
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">Tầng</span>
+                        <input
+                          value={currentUnit.floor}
+                          onChange={(e) => updateCurrentUnit({ floor: e.target.value })}
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">Số căn</span>
+                        <input
+                          value={currentUnit.unitNumber}
+                          onChange={(e) => updateCurrentUnit({ unitNumber: e.target.value })}
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">Loại căn</span>
+                        <input
+                          value={currentUnit.unitType}
+                          onChange={(e) => updateCurrentUnit({ unitType: e.target.value })}
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">Hướng</span>
+                        <input
+                          value={currentUnit.direction}
+                          onChange={(e) => updateCurrentUnit({ direction: e.target.value })}
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">View</span>
+                        <input
+                          value={currentUnit.view}
+                          onChange={(e) => updateCurrentUnit({ view: e.target.value })}
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">DT tim tường (m²)</span>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={currentUnit.builtArea}
+                          onChange={(e) =>
+                            updateCurrentUnit({ builtArea: Number(e.target.value) })
+                          }
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">DT thông thủy (m²)</span>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={currentUnit.usableArea}
+                          onChange={(e) =>
+                            updateCurrentUnit({ usableArea: Number(e.target.value) })
+                          }
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        <span className="text-stone-600">Layout 3D</span>
+                        <select
+                          value={currentUnit.layoutId || ''}
+                          onChange={(e) =>
+                            updateCurrentUnit({ layoutId: e.target.value || undefined })
+                          }
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        >
+                          <option value="">-- Không --</option>
+                          {selectedProject.layouts.map((l) => (
+                            <option key={l.id} value={l.id}>
+                              {l.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span className="text-stone-600">Mặt bằng tầng</span>
+                        <select
+                          value={currentUnit.floorPlanId || ''}
+                          onChange={(e) =>
+                            updateCurrentUnit({ floorPlanId: e.target.value || undefined })
+                          }
+                          className="mt-0.5 w-full rounded border border-stone-300 bg-white px-2 py-1"
+                        >
+                          <option value="">-- Không --</option>
+                          {selectedProject.floorPlans.map((fp) => (
+                            <option key={fp.id} value={fp.id}>
+                              {fp.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     </div>
-                  )}
-                </details>
+
+                    {currentFloorPlan && (
+                      <div className="mt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowPinEditorInline((v) => !v)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                        >
+                          <Crosshair className="h-3.5 w-3.5" />
+                          {showPinEditorInline
+                            ? 'Ẩn khung chấm vị trí mặt bằng'
+                            : 'Chấm / chỉnh vị trí căn trên mặt bằng'}
+                        </button>
+                        {showPinEditorInline && (
+                          <div className="mt-2">
+                            <FloorPlanPinEditor
+                              imageDataUrl={currentFloorPlan.imageDataUrl}
+                              unitCode={currentUnit.code}
+                              pin={currentUnit.pin}
+                              onChange={(pin) => updateCurrentUnit({ pin })}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </details>
+                )}
               </div>
 
               {/* 2. Phương thức thanh toán & Ưu đãi */}
@@ -1438,7 +1467,7 @@ export function App() {
           </div>
         )}
 
-        {activeTab === 'inventory' && (
+        {isAdmin && activeTab === 'inventory' && (
           <InventoryManager
             project={selectedProject}
             units={projectUnits}
@@ -1509,7 +1538,7 @@ export function App() {
           />
         )}
 
-        {activeTab === 'projects' && (
+        {isAdmin && activeTab === 'projects' && (
           <ProjectManager
             projects={projects}
             selectedProject={selectedProject}
@@ -1537,6 +1566,7 @@ export function App() {
       {/* Activity Logs & Team Sync Modal */}
       {showSyncModal && (
         <SyncAndLogModal
+          isAdmin={isAdmin}
           logs={activityLogs}
           syncStatus={syncStatus}
           syncError={syncError}
@@ -1545,6 +1575,8 @@ export function App() {
           onClose={() => setShowSyncModal(false)}
         />
       )}
+
+      {showAdminLogin && <AdminLoginModal onClose={() => setShowAdminLogin(false)} />}
 
       {/* Mobile Photo Save Sheet */}
       {savedPhotoModal && (

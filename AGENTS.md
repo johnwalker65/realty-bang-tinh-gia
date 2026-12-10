@@ -35,6 +35,13 @@ Chủ dự án trao đổi bằng tiếng Việt.
 6. **Thêm quà** miễn 01 năm phí quản lý (TB 02/TC688).
 7. **The Win City**: tắt sẵn ưu đãi "Cọc 50tr 05–06/12" (10 triệu) vì đã quá ngày.
 
+## Quyền Admin
+
+- Bảng hàng & Excel, Quản lý Dự án, Cài đặt đồng bộ, Sao lưu/Nạp JSON/Mẫu và sửa giá/thông số căn chỉ hiện khi đăng nhập Admin (`src/lib/adminAuth.ts`). Sale vẫn đổi trạng thái căn và bật/tắt ưu đãi trên phiếu.
+- Admin là tài khoản Supabase Auth có `app_metadata.role = "admin"`. Không đặt mật khẩu hay email admin trong repo.
+- Khóa phía máy chủ: `supabase_admin_lock.sql` (chủ dự án tự chạy trong Supabase).
+- Dự án, chính sách, ưu đãi **không đồng bộ** giữa các máy (chỉ trạng thái/dữ liệu căn đồng bộ). Muốn đổi chính sách cho cả team phải sửa trong `src/data` rồi deploy.
+
 ## Dữ liệu đã lưu trên máy người dùng
 
 App giữ dự án trong `localStorage` (`bds_bang_tinh_gia_v9`). Sửa dữ liệu gốc trong `src/data` **không tự đến** máy đã dùng app: phải bổ sung trong `loadSavedState()` ở `src/App.tsx` (xem các khóa `OFF_ONCE_KEY`, `GIFT_ONCE_KEY`, `WINCITY_OFF_ONCE_KEY` và `FESTIVE_PREFIX`). Đừng đổi tên khóa lưu chính vì sẽ mất chỉnh sửa của người dùng.
