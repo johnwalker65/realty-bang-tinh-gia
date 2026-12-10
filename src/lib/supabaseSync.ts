@@ -8,27 +8,38 @@ export interface SupabaseSyncConfig {
 
 const SYNC_CFG_KEY = 'bds_supabase_cfg_v1';
 
+// Publishable key là key công khai dành cho trình duyệt client (bảo vệ bằng RLS trên Supabase)
+const DEFAULT_SUPABASE_URL = 'https://hikbdtlketxkiziwivsy.supabase.co';
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
+  'sb_publishable_W3T6m3EoYIQFMmX0BgWEJg_NaeyaUis';
+
 export function getSupabaseConfig(): SupabaseSyncConfig {
-  // Ưu tiên biến môi trường build-time (GitHub Actions Secrets / .env)
+  // 1. Ưu tiên biến môi trường build-time (GitHub Actions Secrets / .env)
   const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
   const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
   if (envUrl && envKey) {
     return { url: envUrl, anonKey: envKey };
   }
-  // Fallback: cấu hình lưu trên trình duyệt (để test hoặc cấu hình tay)
+  // 2. Cấu hình lưu tay trên trình duyệt
   try {
     const raw = localStorage.getItem(SYNC_CFG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<SupabaseSyncConfig>;
-      return {
-        url: parsed.url?.trim() || '',
-        anonKey: parsed.anonKey?.trim() || '',
-      };
+      if (parsed.url?.trim() && parsed.anonKey?.trim()) {
+        return {
+          url: parsed.url.trim(),
+          anonKey: parsed.anonKey.trim(),
+        };
+      }
     }
   } catch {
     // ignore
   }
-  return { url: '', anonKey: '' };
+  // 3. Mặc định của dự án
+  return {
+    url: DEFAULT_SUPABASE_URL,
+    anonKey: DEFAULT_SUPABASE_PUBLISHABLE_KEY,
+  };
 }
 
 export function saveSupabaseConfig(cfg: SupabaseSyncConfig): void {

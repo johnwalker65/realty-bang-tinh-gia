@@ -1,9 +1,8 @@
 -- =====================================================================
--- SQL khởi tạo Database đồng bộ Realtime cho App Bảng Tính Giá BĐS
--- Hướng dẫn: Dán toàn bộ nội dung này vào Supabase -> SQL Editor -> Run
+-- SQL khởi tạo Database đồng bộ Realtime (an toàn chạy lại nhiều lần)
+-- Copy toàn bộ -> dán vào Supabase SQL Editor -> bấm Run
 -- =====================================================================
 
--- 1. Bảng lưu trạng thái & dữ liệu chung của từng căn hộ
 create table if not exists public.unit_states (
   unit_id text primary key,
   project_id text not null,
@@ -15,7 +14,6 @@ create table if not exists public.unit_states (
   unit_payload jsonb
 );
 
--- 2. Bảng Nhật ký cập nhật (biết rõ Sale nào vừa đổi trạng thái căn nào, lúc mấy giờ)
 create table if not exists public.activity_logs (
   id text primary key,
   project_id text not null,
@@ -32,34 +30,50 @@ create table if not exists public.activity_logs (
 create index if not exists idx_activity_logs_created_at
   on public.activity_logs (created_at desc);
 
--- 3. Bật Row Level Security & cho phép team sale truy cập qua anon key
+-- Cấp quyền đọc/ghi cho client public (anon & authenticated)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.unit_states to anon, authenticated;
+grant select, insert on public.activity_logs to anon, authenticated;
+
+-- Bật Row Level Security & chính sách cho team sale
 alter table public.unit_states enable row level security;
 alter table public.activity_logs enable row level security;
 
 drop policy if exists "Allow team read unit_states" on public.unit_states;
 create policy "Allow team read unit_states"
-  on public.unit_states for select using (true);
+  on public.unit_states for select to anon, authenticated using (true);
 
 drop policy if exists "Allow team write unit_states" on public.unit_states;
 create policy "Allow team write unit_states"
-  on public.unit_states for insert with check (true);
+  on public.unit_states for insert to anon, authenticated with check (true);
 
 drop policy if exists "Allow team update unit_states" on public.unit_states;
 create policy "Allow team update unit_states"
-  on public.unit_states for update using (true);
+  on public.unit_states for update to anon, authenticated using (true) with check (true);
 
 drop policy if exists "Allow team delete unit_states" on public.unit_states;
 create policy "Allow team delete unit_states"
-  on public.unit_states for delete using (true);
+  on public.unit_states for delete to anon, authenticated using (true);
 
 drop policy if exists "Allow team read activity_logs" on public.activity_logs;
 create policy "Allow team read activity_logs"
-  on public.activity_logs for select using (true);
+  on public.activity_logs for select to anon, authenticated using (true);
 
 drop policy if exists "Allow team insert activity_logs" on public.activity_logs;
 create policy "Allow team insert activity_logs"
-  on public.activity_logs for insert with check (true);
+  on public.activity_logs for insert to anon, authenticated with check (true);
 
--- 4. Bật Supabase Realtime cho cả 2 bảng
-alter publication supabase_realtime add table public.unit_states;
-alter publication supabase_realtime add table public.activity_logs;
+-- Bật Realtime an toàn (không lỗi nếu bảng đã được thêm từ trước)
+do $$
+begin
+  alter publication supabase_realtime add table public.unit_states;
+exception when duplicate_object then
+  null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.activity_logs;
+exception when duplicate_object then
+  null;
+end $$;

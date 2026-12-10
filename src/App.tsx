@@ -60,7 +60,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 
-const STORAGE_KEY = 'bds_bang_tinh_gia_v6';
+const STORAGE_KEY = 'bds_bang_tinh_gia_v7';
 const SALE_USER_KEY = 'bds_sale_user_v1';
 const LOCAL_LOGS_KEY = 'bds_activity_logs_v1';
 
@@ -273,12 +273,12 @@ export function App() {
           setActivityLogs(remoteLogs);
         }
         setSyncStatus('connected');
-      } catch (err) {
+      } catch (err: unknown) {
         if (cancelled) return;
         setSyncStatus('error');
-        setSyncError(
-          err instanceof Error ? err.message : 'Không thể kết nối tới bảng dữ liệu Supabase.'
-        );
+        const e = err as { message?: string; code?: string; details?: string; hint?: string };
+        const detail = [e?.code, e?.message, e?.hint].filter(Boolean).join(' — ');
+        setSyncError(detail || 'Không thể kết nối tới bảng dữ liệu Supabase.');
       }
     })();
 
